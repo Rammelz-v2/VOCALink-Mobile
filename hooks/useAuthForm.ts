@@ -1,209 +1,183 @@
 import { useState } from "react";
-const API_BASE_URL = "http://127.0.0.1:8000/api";
+import { router } from "expo-router";
+import { useAuth } from "../contexts/AuthContext";
+import { API_BASE_URL } from "../constants/api";
+import { useCrossAlert } from "../components/CrossAlert";
 
-// ─── Login Hook ───────────────────────────────────────────────
-interface LoginFields {
-  username: string;
-  password: string;
-}
-
-interface LoginErrors {
-  username: string;
-  password: string;
-}
-
+// ─── Login ────────────────────────────────────────────────────
 export function useLoginForm() {
-  const [fields, setFields] = useState<LoginFields>({
-    username: "",
-    password: "",
-  });
-  const [errors, setErrors] = useState<LoginErrors>({
-    username: "",
-    password: "",
-  });
+  const { login } = useAuth();
+  const showAlert = useCrossAlert();
+
+  const [username,   setUsername]   = useState("");
+  const [password,   setPassword]   = useState("");
   const [rememberMe, setRememberMe] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading,    setLoading]    = useState(false);
+  const [showPass,   setShowPass]   = useState(false);
 
-  const setField = (key: keyof LoginFields, value: string) => {
-    setFields((prev) => ({ ...prev, [key]: value }));
-    if (errors[key]) setErrors((prev) => ({ ...prev, [key]: "" }));
-  };
+  const toggleShowPass = () => setShowPass(v => !v);
 
-  const validate = (): boolean => {
-    const e: LoginErrors = { username: "", password: "" };
-    if (!fields.username.trim()) e.username = "Username or email is required";
-    if (!fields.password.trim()) e.password = "Password is required";
-    else if (fields.password.length < 6)
-      e.password = "Must be at least 6 characters";
-    setErrors(e);
-    return !e.username && !e.password;
-  };
-
-  // Inside useLoginForm()...
-  const submitLogin = async (onSuccess: (token: string) => void) => {
-    if (!validate()) return;
+  const handleLogin = async () => {
+    if (!username || !password) {
+      showAlert({ title: "Missing Info", message: "Please enter both your username/email and password." });
+      return;
+    }
     setLoading(true);
-    
     try {
-      const response = await fetch(`${API_BASE_URL}/login/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: fields.username,
-          password: fields.password,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        // Django's bouncer rejected the credentials (400 Bad Request)
-        throw new Error(data.non_field_errors?.[0] || "Invalid credentials.");
-      }
-
-      // Success! Pass the VIP token back to the screen
-      onSuccess(data.token);
-      
-    } catch (err: any) {
-      alert(err.message); // Show the user what went wrong
+      await login(username, password);
+    } catch {
+      showAlert({ title: "Login Failed", message: "Invalid credentials. Please try again." });
     } finally {
       setLoading(false);
     }
   };
 
-  return {
-    fields,
-    errors,
-    rememberMe,
-    loading,
-    setField,
-    setRememberMe,
-    submitLogin,
-  };
+  return { username, setUsername, password, setPassword, rememberMe, setRememberMe, loading, showPass, toggleShowPass, handleLogin };
 }
 
-// ─── Signup Hook ──────────────────────────────────────────────
-interface SignupFields {
-  fullName: string;
-  email: string;
-  username: string;
-  password: string;
-  confirmPassword: string;
-}
-
-interface SignupErrors {
-  fullName: string;
-  email: string;
-  username: string;
-  password: string;
-  confirmPassword: string;
-}
-
+// ─── Signup ───────────────────────────────────────────────────
 export function useSignupForm() {
-  const [fields, setFields] = useState<SignupFields>({
-    fullName: "",
-    email: "",
-    username: "",
-    password: "",
-    confirmPassword: "",
-  });
-  const [errors, setErrors] = useState<SignupErrors>({
-    fullName: "",
-    email: "",
-    username: "",
-    password: "",
-    confirmPassword: "",
-  });
-  const [loading, setLoading] = useState(false);
+  const { signup } = useAuth();
+  const showAlert  = useCrossAlert();
 
-  const setField = (key: keyof SignupFields, value: string) => {
-    setFields((prev) => ({ ...prev, [key]: value }));
-    if (errors[key]) setErrors((prev) => ({ ...prev, [key]: "" }));
-  };
+  const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
+  const [email,    setEmail]    = useState("");
+  const [password, setPassword] = useState("");
+  const [loading,  setLoading]  = useState(false);
+  const [showPass, setShowPass] = useState(false);
 
-  const validate = (): boolean => {
-    const e: SignupErrors = {
-      fullName: "",
-      email: "",
-      username: "",
-      password: "",
-      confirmPassword: "",
-    };
-    if (!fields.fullName.trim()) e.fullName = "Full name is required";
-    if (!fields.email.trim()) e.email = "Email is required";
-    else if (!/\S+@\S+\.\S+/.test(fields.email))
-      e.email = "Enter a valid email";
-    if (!fields.username.trim()) e.username = "Username is required";
-    if (!fields.password.trim()) e.password = "Password is required";
-    else if (fields.password.length < 6) e.password = "Minimum 6 characters";
-    if (fields.confirmPassword !== fields.password)
-      e.confirmPassword = "Passwords do not match";
-    setErrors(e);
-    return !Object.values(e).some(Boolean);
-  };
+  const toggleShowPass = () => setShowPass(v => !v);
 
-  const submitSignup = async (onSuccess: () => void) => {
-    if (!validate()) return;
+  const handleSignup = async () => {
+    if (!fullName || !username || !email || !password) {
+      showAlert({ title: "Hold up!", message: "Please fill in all the fields." });
+      return;
+    }
+    if (!/\S+@\S+\.\S+/.test(email)) {
+      showAlert({ title: "Invalid Email", message: "Please enter a valid email address." });
+      return;
+    }
+    if (password.length < 6) {
+      showAlert({ title: "Weak Password", message: "Password must be at least 6 characters." });
+      return;
+    }
     setLoading(true);
-    
     try {
-      const response = await fetch(`${API_BASE_URL}/users/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: fields.username,
-          email: fields.email,
-          password: fields.password,
-        }),
+      await signup(username, email, password, fullName);
+      showAlert({
+        title: "Account Created!",
+        message: "You can now sign in.",
+        buttons: [{ text: "Sign In", onPress: () => router.replace("/(auth)/login" as any) }],
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        // Django rejected the signup (e.g. username taken)
-        // Convert Django's JSON error object into a readable alert
-        const errorMessage = Object.values(data).flat()[0] as string;
-        throw new Error(errorMessage || "Signup failed.");
-      }
-
-      // Success! User created.
-      onSuccess();
-      
-    } catch (err: any) {
-      alert(err.message);
+    } catch (error) {
+      const err = error as any;
+      const msg = err.response?.data?.detail || err.message || "Registration failed.";
+      showAlert({ title: "Signup Failed", message: msg });
     } finally {
       setLoading(false);
     }
   };
 
-  return { fields, errors, loading, setField, submitSignup };
+  return { fullName, setFullName, username, setUsername, email, setEmail, password, setPassword, loading, showPass, toggleShowPass, handleSignup };
 }
 
-// ─── Forgot Password Hook ─────────────────────────────────────
+// ─── Forgot Password ──────────────────────────────────────────
 export function useForgotPasswordForm() {
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
+  const [email,   setEmail]   = useState("");
   const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [error,   setError]   = useState("");
 
-  const validate = (): boolean => {
-    if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) {
-      setError("Please enter a valid email address");
-      return false;
+  const handleSend = async () => {
+    const trimmed = email.trim();
+    if (!trimmed || !/\S+@\S+\.\S+/.test(trimmed)) {
+      setError("Please enter a valid email address.");
+      return;
     }
     setError("");
-    return true;
-  };
-
-  const submitReset = () => {
-    if (!validate()) return;
     setLoading(true);
-    // TODO: Replace with real API call
-    setTimeout(() => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/forgot-password/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmed }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Could not send reset code. Please try again.");
+      router.push({ pathname: "/(auth)/reset-password" as any, params: { email: trimmed } });
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
       setLoading(false);
-      setSent(true);
-    }, 1200);
+    }
   };
 
-  return { email, setEmail, error, loading, sent, submitReset };
+  return { email, setEmail, loading, error, handleSend };
+}
+
+// ─── Reset Password ───────────────────────────────────────────
+const RESEND_COOLDOWN = 60;
+
+export function useResetPasswordForm(emailParam: string) {
+  const showAlert = useCrossAlert();
+
+  const [code,      setCode]      = useState("");
+  const [newPass,   setNewPass]   = useState("");
+  const [showPass,  setShowPass]  = useState(false);
+  const [loading,   setLoading]   = useState(false);
+  const [resending, setResending] = useState(false);
+  const [error,     setError]     = useState("");
+  const [cooldown,  setCooldown]  = useState(0);
+
+  const toggleShowPass = () => setShowPass(v => !v);
+
+  // Countdown tick — driven externally via useEffect in the screen
+  const tickCooldown = () => setCooldown(c => (c > 0 ? c - 1 : 0));
+
+  const handleReset = async () => {
+    if (code.length < 6) { setError("Please enter the 6-digit code."); return; }
+    if (newPass.length < 6) { setError("Password must be at least 6 characters."); return; }
+    setError("");
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/reset-password/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailParam, code, new_password: newPass }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Reset failed. Try again.");
+      showAlert({
+        title: "Password Reset!",
+        message: "Your password has been updated. You can now sign in.",
+        buttons: [{ text: "Sign In", onPress: () => router.replace("/(auth)/login" as any) }],
+      });
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setResending(true);
+    setError("");
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/forgot-password/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailParam }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Could not resend. Try again.");
+      setCooldown(RESEND_COOLDOWN);
+      showAlert({ title: "Code Resent", message: "A new 6-digit code has been sent to your email." });
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setResending(false);
+    }
+  };
+
+  return { code, setCode, newPass, setNewPass, showPass, toggleShowPass, loading, resending, error, cooldown, tickCooldown, handleReset, handleResend };
 }

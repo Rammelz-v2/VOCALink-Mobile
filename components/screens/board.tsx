@@ -31,110 +31,16 @@ import SmartSuggestions, { Prediction } from "../board/SmartSuggestions";
 import CategoryTabs, { CATEGORIES } from "../board/CategoryTabs";
 import ActionBar from "../board/ActionBar";
 import RequestSheet, { SheetType } from "../board/RequestSheet";
+import {
+  REQUEST_TYPE_BY_ICON_ID,
+  REQUEST_PHRASE,
+  REQUESTS_ICON_IDS,
+  EMERGENCY_ICON_IDS,
+} from "../../constants/aacData";
+import { chunk, parsePredictions } from "../../utils/aacUtils";
 
 const GAP = 12;
-
-
-function chunk<T>(arr: T[], n: number): T[][] {
-  const rows: T[][] = [];
-  for (let i = 0; i < arr.length; i += n) rows.push(arr.slice(i, i + n));
-  return rows;
-}
-
 const PREDICT_TOP_K = 5;
-
-function parsePredictions(data: any): Prediction[] {
-  const raw: any[] = Array.isArray(data) ? data : data?.predictions ?? [];
-  const scoreList = data?.confidence ?? data?.scores;
-  const scores: number[] | undefined = Array.isArray(scoreList) ? scoreList : undefined;
-  const out: Prediction[] = [];
-  raw.forEach((p, idx) => {
-    const id = typeof p === "string" ? p : p?.icon_id ?? p?.id;
-    if (!id) return;
-    const icon = AAC_ICONS.find(i => i.id === id);
-    if (!icon || out.some(o => o.icon.id === icon.id)) return;
-    const s = typeof p === "object" ? p?.score ?? p?.probability ?? p?.confidence : scores?.[idx];
-    out.push({ icon, score: typeof s === "number" && isFinite(s) ? s : undefined });
-  });
-  return out;
-}
-
-const REQUEST_TYPE_BY_ICON_ID: Record<string, string> = {
-  // Emergencies
-  medicine:      "medication",
-  toilet:        "bathroom",
-  emergency:     "emergency",
-  hurt:          "emergency",
-  stomachache:   "emergency",
-  dizzy:         "emergency",
-  unsafe:        "emergency",
-  get_adult:     "assistance",
-  headache:      "emergency",
-  cant_breathe:  "emergency",
-  bleeding:      "emergency",
-  very_scared:   "emergency",
-  being_bullied: "emergency",
-  fell_down:     "emergency",
-  fever:         "emergency",
-  // Everyday classroom requests — each gets its own type so the teacher
-  // sees a meaningful label even on requests that have no note yet.
-  help:          "help",
-  water:         "water",
-  food:          "food",
-  pencil:        "pencil",
-  tissue:        "tissue",
-  need_break:    "break",
-  rest:          "rest",
-  cold:          "cold",
-  hot:           "hot",
-  too_loud:      "too_loud",
-  fix_chair:     "chair",
-  go_outside:    "outside",
-  bag:           "bag",
-};
-
-// Human-readable suffix for each request icon → "[Name] + suffix"
-const REQUEST_PHRASE: Record<string, string> = {
-  help:          "needs help ✋",
-  water:         "wants water 💧",
-  food:          "wants food 🍎",
-  toilet:        "needs to use the bathroom 🚻",
-  pencil:        "needs a pencil ✏️",
-  tissue:        "needs a tissue 🤧",
-  need_break:    "wants to take a break ⏸️",
-  rest:          "needs to rest 😴",
-  cold:          "is feeling cold 🥶",
-  hot:           "is feeling too hot 🥵",
-  too_loud:      "says it's too loud 🔇",
-  fix_chair:     "needs to fix their seat 🪑",
-  go_outside:    "wants to go outside 🌳",
-  bag:           "needs their bag 🎒",
-  medicine:      "needs medicine 💊",
-  emergency:     "has an emergency 🚨",
-  hurt:          "is hurt 🤕",
-  stomachache:   "has a stomachache 🤢",
-  dizzy:         "is feeling dizzy 😵",
-  unsafe:        "doesn't feel safe ⚠️",
-  get_adult:     "needs an adult 🙋",
-  headache:      "has a headache 🤯",
-  cant_breathe:  "can't breathe 😮‍💨",
-  bleeding:      "is bleeding 🩸",
-  very_scared:   "is very scared 😱",
-  being_bullied: "is being bullied 😢",
-  fell_down:     "fell down 🤸",
-  fever:         "has a fever 🌡️",
-};
-
-// Everyday classroom requests
-const REQUESTS_ICON_IDS = new Set([
-  "help", "water", "food", "toilet", "pencil", "tissue",
-  "need_break", "rest", "cold", "hot", "too_loud", "fix_chair", "go_outside", "bag",
-]);
-
-// Medical / emergency icons — everything in REQUEST_TYPE_BY_ICON_ID that isn't a classroom request
-const EMERGENCY_ICON_IDS = new Set(
-  Object.keys(REQUEST_TYPE_BY_ICON_ID).filter(id => !REQUESTS_ICON_IDS.has(id))
-);
 
 interface AACBoardProps {
   onSendToTeacher?: (message: string) => void;

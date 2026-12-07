@@ -3,6 +3,19 @@ import { Dimensions, StyleSheet } from "react-native";
 const { width, height } = Dimensions.get("window");
 const PHOTO_SIZE = (width - 48) / 2.2;
 
+// Shared form input styles used across all 4 auth screens
+export const authInputStyles = StyleSheet.create({
+  label:      { fontSize: 13, fontWeight: "600", color: "#0F172A", marginBottom: 6, marginTop: 14 },
+  input:      { backgroundColor: "#EEF2F8", borderWidth: 1.5, borderColor: "#E2E8F0", borderRadius: 9, padding: 12, paddingHorizontal: 14, fontSize: 14, color: "#0F172A", marginBottom: 4 },
+  inputWrap:  { flexDirection: "row" as const, alignItems: "center" as const, backgroundColor: "#EEF2F8", borderWidth: 1.5, borderColor: "#E2E8F0", borderRadius: 9, marginBottom: 4 },
+  inputInner: { flex: 1, padding: 12, paddingHorizontal: 14, fontSize: 14, color: "#0F172A" },
+  eyeBtn:     { paddingHorizontal: 12, paddingVertical: 10 },
+  button:     { padding: 13, borderRadius: 9, alignItems: "center" as const, shadowColor: "rgba(45,212,230,0.4)", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 1, shadowRadius: 20, elevation: 6 },
+  buttonText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
+  errorText:  { color: "#EF4444", fontSize: 12, marginBottom: 8 },
+  backLink:   { color: "#1AADDC", fontSize: 14, fontWeight: "600" },
+});
+
 export const loginStyles = StyleSheet.create({
   safeArea: {
     flex: 1,

@@ -1,14 +1,13 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useState } from "react";
+import React from "react";
 import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
@@ -16,54 +15,24 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useAuth } from "../../contexts/AuthContext";
-import { loginStyles as styles } from "../../styles/loginStyles";
-import { useCrossAlert } from "../../components/CrossAlert";
+import { loginStyles as styles, authInputStyles } from "../../styles/loginStyles";
+import { useLoginForm } from "../../hooks/useAuthForm";
 
 const PHOTOS = [
-  {
-    source: require("../../assets/images/hero-1.jpg"),
-    style: styles.photoTopLeft,
-  },
-  {
-    source: require("../../assets/images/hero-2.jpg"),
-    style: styles.photoTopRight,
-  },
-  {
-    source: require("../../assets/images/hero-3.jpg"),
-    style: styles.photoBottomLeft,
-  },
-  {
-    source: require("../../assets/images/hero-4.jpg"),
-    style: styles.photoBottomRight,
-  },
+  { source: require("../../assets/images/hero-1.jpg"), style: styles.photoTopLeft  },
+  { source: require("../../assets/images/hero-2.jpg"), style: styles.photoTopRight },
+  { source: require("../../assets/images/hero-3.jpg"), style: styles.photoBottomLeft  },
+  { source: require("../../assets/images/hero-4.jpg"), style: styles.photoBottomRight },
 ];
 
 export default function LoginScreen() {
-  const { login } = useAuth();
-  const showAlert = useCrossAlert();
-
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [showPass, setShowPass] = useState(false);
-
-  const handleLogin = async () => {
-    if (!username || !password) {
-      showAlert({ title: "Missing Info", message: "Please enter both your username/email and password." });
-      return;
-    }
-
-    setLoading(true);
-    try {
-      await login(username, password);
-    } catch (error: any) {
-      showAlert({ title: "Login Failed", message: "Invalid credentials. Please try again." });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const {
+    username, setUsername,
+    password, setPassword,
+    rememberMe, setRememberMe,
+    loading, showPass, toggleShowPass,
+    handleLogin,
+  } = useLoginForm();
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -107,13 +76,11 @@ export default function LoginScreen() {
 
           <View style={styles.formPanel}>
             <Text style={styles.welcomeTitle}>Welcome Back</Text>
-            <Text style={styles.welcomeSubtitle}>
-              Sign in to access your dashboard
-            </Text>
+            <Text style={styles.welcomeSubtitle}>Sign in to access your dashboard</Text>
 
-            <Text style={fallbackStyles.label}>Username or Email</Text>
+            <Text style={authInputStyles.label}>Username or Email</Text>
             <TextInput
-              style={fallbackStyles.input}
+              style={authInputStyles.input}
               value={username}
               onChangeText={setUsername}
               placeholder="Enter your username or email"
@@ -121,21 +88,25 @@ export default function LoginScreen() {
               keyboardType="email-address"
             />
 
-            <Text style={fallbackStyles.label}>Password</Text>
-            <View style={fallbackStyles.inputWrap}>
+            <Text style={authInputStyles.label}>Password</Text>
+            <View style={authInputStyles.inputWrap}>
               <TextInput
-                style={fallbackStyles.inputInner}
+                style={authInputStyles.inputInner}
                 value={password}
                 onChangeText={setPassword}
                 placeholder="Enter your password"
                 secureTextEntry={!showPass}
               />
               <TouchableOpacity
-                onPress={() => setShowPass(!showPass)}
-                style={fallbackStyles.eyeBtn}
+                onPress={toggleShowPass}
+                style={authInputStyles.eyeBtn}
                 activeOpacity={0.7}
               >
-                <Ionicons name={showPass ? "eye-off-outline" : "eye-outline"} size={20} color="#64748B" />
+                <Ionicons
+                  name={showPass ? "eye-off-outline" : "eye-outline"}
+                  size={20}
+                  color="#64748B"
+                />
               </TouchableOpacity>
             </View>
 
@@ -145,16 +116,12 @@ export default function LoginScreen() {
                 onPress={() => setRememberMe(!rememberMe)}
                 activeOpacity={0.7}
               >
-                <View
-                  style={[styles.checkbox, rememberMe && styles.checkboxOn]}
-                >
+                <View style={[styles.checkbox, rememberMe && styles.checkboxOn]}>
                   {rememberMe && <Text style={styles.checkmark}>✓</Text>}
                 </View>
                 <Text style={styles.rememberText}>Remember me</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => router.push("/(auth)/forgot-password" as any)}
-              >
+              <TouchableOpacity onPress={() => router.push("/(auth)/forgot-password" as any)}>
                 <Text style={styles.forgotText}>Forgot Password?</Text>
               </TouchableOpacity>
             </View>
@@ -169,21 +136,18 @@ export default function LoginScreen() {
                 colors={["#2DD4E6", "#14B8B0"]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={fallbackStyles.button}
+                style={authInputStyles.button}
               >
-                {loading ? (
-                  <ActivityIndicator color="#ffffff" />
-                ) : (
-                  <Text style={fallbackStyles.buttonText}>Sign In</Text>
-                )}
+                {loading
+                  ? <ActivityIndicator color="#ffffff" />
+                  : <Text style={authInputStyles.buttonText}>Sign In</Text>
+                }
               </LinearGradient>
             </TouchableOpacity>
 
             <View style={styles.signupRow}>
               <Text style={styles.signupText}>Don't have an account? </Text>
-              <TouchableOpacity
-                onPress={() => router.push("/(auth)/signup" as any)}
-              >
+              <TouchableOpacity onPress={() => router.push("/(auth)/signup" as any)}>
                 <Text style={styles.signupLink}>Sign Up</Text>
               </TouchableOpacity>
             </View>
@@ -193,56 +157,3 @@ export default function LoginScreen() {
     </SafeAreaView>
   );
 }
-
-// Fallback styles for the missing components
-const fallbackStyles = StyleSheet.create({
-  label: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#0F172A",
-    marginBottom: 6,
-    marginTop: 14,
-  },
-  input: {
-    backgroundColor: "#EEF2F8",
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    borderRadius: 9,
-    padding: 12,
-    paddingHorizontal: 14,
-    fontSize: 14,
-    color: "#0F172A",
-    marginBottom: 4,
-  },
-  inputWrap: {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-    backgroundColor: "#EEF2F8",
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    borderRadius: 9,
-    marginBottom: 4,
-  },
-  inputInner: {
-    flex: 1,
-    padding: 12,
-    paddingHorizontal: 14,
-    fontSize: 14,
-    color: "#0F172A",
-  },
-  eyeBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  button: {
-    padding: 13,
-    borderRadius: 9,
-    alignItems: "center" as const,
-    shadowColor: "rgba(45,212,230,0.4)",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 1,
-    shadowRadius: 20,
-    elevation: 6,
-  },
-  buttonText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
-});
