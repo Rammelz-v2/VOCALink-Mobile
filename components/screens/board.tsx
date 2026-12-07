@@ -38,6 +38,7 @@ import {
   EMERGENCY_ICON_IDS,
 } from "../../constants/aacData";
 import { chunk, parsePredictions } from "../../utils/aacUtils";
+import { predictNextIcons } from "../../utils/lstmPredict";
 
 const GAP = 12;
 const PREDICT_TOP_K = 5;
@@ -114,11 +115,29 @@ const AACBoard: React.FC<AACBoardProps> = ({ onSendToTeacher, sessionCode }) => 
   const [sheetOpen,     setSheetOpen]       = useState(false);
   const [sheetType,     setSheetType]       = useState<SheetType>("requests");
 
+  // ── LSTM next-icon prediction (on-device, FastAPI /predict-next/ fallback) ──
   const [predictions, setPredictions]       = useState<Prediction[]>([]);
   const [predictLoading, setPredictLoading] = useState(false);
 
   useEffect(() => {
+    // Suggestions only appear inside a session, as before
     if (!token || !sessionCode) return;
+
+    // The LSTM runs on the phone (utils/lstmPredict.ts, weights bundled in
+    // assets/model), so a tap needs no network call. The server request below
+    // is only a fallback for when the bundled model fails to load.
+    const sequence = selected.map(s => s.id);
+    const local = predictNextIcons(sequence, PREDICT_TOP_K);
+    if (local) {
+      const lastId = sequence[sequence.length - 1];
+      setPredictions(
+        parsePredictions({ predictions: local.map(p => ({ icon_id: p.id, probability: p.probability })) })
+          .filter(p => p.icon.id !== lastId)
+      );
+      setPredictLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setPredictLoading(true);
