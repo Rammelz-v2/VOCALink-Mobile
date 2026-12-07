@@ -176,6 +176,9 @@ const AACBoard: React.FC<AACBoardProps> = ({ onSendToTeacher, sessionCode }) => 
   const [predictLoading, setPredictLoading] = useState(false);
 
   useEffect(() => {
+    // Suggestions only appear inside a session, as before
+    if (!token || !sessionCode) return;
+
     // The LSTM runs on the phone (utils/lstmPredict.ts, weights bundled in
     // assets/model), so a tap needs no network call. The server request below
     // is only a fallback for when the bundled model fails to load.
@@ -191,7 +194,6 @@ const AACBoard: React.FC<AACBoardProps> = ({ onSendToTeacher, sessionCode }) => 
       return;
     }
 
-    if (!token || !sessionCode) return;
     const controller = new AbortController();
     // Debounce so rapid taps only trigger one request for the final sequence
     const timer = setTimeout(async () => {
