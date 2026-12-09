@@ -59,6 +59,25 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Global 401 interceptor — if the backend rejects our token at any point
+  // (e.g. Render.com redeployed and wiped its SQLite DB), clear credentials
+  // immediately so the routing effect sends the student back to /join.
+  useEffect(() => {
+    const id = axios.interceptors.response.use(
+      (res) => res,
+      async (err) => {
+        if (err?.response?.status === 401) {
+          await storage.deleteItem(TOKEN_KEY);
+          await storage.deleteItem(SESSION_CODE_KEY);
+          setToken(null);
+          setUser(null);
+        }
+        return Promise.reject(err);
+      },
+    );
+    return () => axios.interceptors.response.eject(id);
+  }, []);
+
   // On app start, restore saved token and fetch user profile
   useEffect(() => {
     const restoreSession = async () => {
