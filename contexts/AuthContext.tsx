@@ -3,7 +3,8 @@ import axios from 'axios';
 import { storage } from '../utils/storage';
 import { API_BASE_URL } from '../constants/api';
 
-const TOKEN_KEY = 'auth_token';
+const TOKEN_KEY        = 'auth_token';
+const SESSION_CODE_KEY = 'session_code';
 
 export interface User {
   id: number;
@@ -131,6 +132,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const logout = async () => {
     await storage.deleteItem(TOKEN_KEY);
+    await storage.deleteItem(SESSION_CODE_KEY);
     setToken(null);
     setUser(null);
   };
@@ -139,10 +141,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const res = await axios.post(
       `${API_BASE_URL}/sessions/join-anonymous/`,
       { code, name: name.trim() },
-      { timeout: 90000 },   // Render.com free tier cold-start can take up to 60s
+      { timeout: 90000 },
     );
-    const { token: accessToken, user_id, display_name } = res.data;
+    const { token: accessToken, user_id, display_name, session_code } = res.data;
     await storage.setItem(TOKEN_KEY, accessToken);
+    await storage.setItem(SESSION_CODE_KEY, session_code);  // persist so board unlocks instantly
     setToken(accessToken);
     setUser({ id: user_id, username: display_name || name.trim() || "Student", email: "", status: "STUDENT", first_name: display_name || name.trim() });
   };

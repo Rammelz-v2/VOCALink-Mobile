@@ -3,6 +3,9 @@ import axios from "axios";
 import { useAuth } from "../contexts/AuthContext";
 import { useLiveCC } from "../contexts/LiveCCContext";
 import { API_BASE_URL } from "../constants/api";
+import { storage } from "../utils/storage";
+
+const SESSION_CODE_KEY = "session_code";
 
 export function useSessionManager() {
   const { token, user }        = useAuth();
@@ -16,6 +19,13 @@ export function useSessionManager() {
   useEffect(() => {
     if (token) prevTokenRef.current = token;
   }, [token]);
+
+  // Restore session code from storage immediately — no network wait
+  useEffect(() => {
+    storage.getItem(SESSION_CODE_KEY).then(code => {
+      if (code) setSessionCode(code);
+    });
+  }, []);
 
   // Keep LiveCCContext in sync
   useEffect(() => {
@@ -117,6 +127,7 @@ export function useSessionManager() {
         })
         .catch(() => {});
     }
+    storage.deleteItem(SESSION_CODE_KEY);
     setSessionCode(null);
     setJoinError(null);
   }, [token]);
