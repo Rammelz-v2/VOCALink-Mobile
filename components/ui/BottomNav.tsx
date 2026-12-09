@@ -9,7 +9,7 @@ import { Colors as C, FontSize, Shadow } from "../../constants/tokens";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useLayout } from "../../hooks/useLayout";
 
-export type TabName = "home" | "board" | "livecc" | "profile";
+export type TabName = "board" | "livecc";
 
 interface TabItem {
   id: TabName;
@@ -18,10 +18,8 @@ interface TabItem {
 }
 
 const ALL_TABS: TabItem[] = [
-  { id: "home",    label: "Home",      emoji: "🏠"  },
-  { id: "board",   label: "AAC Board", emoji: "🗣️" },
-  { id: "livecc",  label: "Live CC",   emoji: "📝"  },
-  { id: "profile", label: "Profile",   emoji: "👤"  },
+  { id: "board",  label: "AAC Board", emoji: "🗣️" },
+  { id: "livecc", label: "Live CC",   emoji: "📝"  },
 ];
 
 interface BottomNavProps {
@@ -101,7 +99,7 @@ const BottomNav: React.FC<BottomNavProps> = ({ active, setActive, unread = 0 }) 
           tab={tab}
           isActive={active === tab.id}
           onPress={() => setActive(tab.id)}
-          showBadge={tab.id === "home" && unread > 0}
+          showBadge={false}
           iconWrapHeight={iconWrapHeight}
           iconWrapWidth={iconWrapWidth}
           emojiSize={emojiSize}
