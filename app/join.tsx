@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -9,22 +9,48 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, FadeOutUp, SlideInRight, SlideOutLeft } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import axios from "axios";
 import { useAuth } from "../contexts/AuthContext";
+import { API_BASE_URL } from "../constants/api";
 
 const TEAL  = "#1AADDC";
 const NAVY  = "#0F172A";
 const SLATE = "#64748B";
 
+type Step = "code" | "name";
+
 export default function JoinScreen() {
   const { joinAnonymous } = useAuth();
-  const [code,    setCode]    = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error,   setError]   = useState<string | null>(null);
-  const inputRef = useRef<TextInput>(null);
 
-  const handleJoin = async () => {
+  const [step,        setStep]        = useState<Step>("code");
+  const [code,        setCode]        = useState("");
+  const [name,        setName]        = useState("");
+  const [teacherName, setTeacherName] = useState("");
+  const [loading,     setLoading]     = useState(false);
+  const [slowConn,    setSlowConn]    = useState(false);   // show "waking server" notice
+  const [error,       setError]       = useState<string | null>(null);
+
+  const codeRef = useRef<TextInput>(null);
+  const nameRef = useRef<TextInput>(null);
+  const slowTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Auto-focus the name input when step changes
+  useEffect(() => {
+    if (step === "name") setTimeout(() => nameRef.current?.focus(), 150);
+  }, [step]);
+
+  const startSlow = () => {
+    slowTimer.current = setTimeout(() => setSlowConn(true), 4000);
+  };
+  const stopSlow = () => {
+    if (slowTimer.current) clearTimeout(slowTimer.current);
+    setSlowConn(false);
+  };
+
+  // ── Step 1: validate the code against the backend ─────────────────────────
+  const handleCodeNext = async () => {
     const trimmed = code.trim().toUpperCase();
     if (trimmed.length < 4) {
       setError("Please enter the class code your teacher gave you.");
@@ -32,20 +58,57 @@ export default function JoinScreen() {
     }
     setLoading(true);
     setError(null);
+    startSlow();
     try {
-      await joinAnonymous(trimmed);
+      const res = await axios.get(
+        `${API_BASE_URL}/sessions/check/${trimmed}`,
+        { timeout: 90000 },
+      );
+      setTeacherName(res.data.teacher_name || "your teacher");
+      setStep("name");
+    } catch (e: any) {
+      const status = e?.response?.status;
+      if (status === 404) {
+        setError("Class not found. Double-check the code with your teacher.");
+      } else if (e.code === "ECONNABORTED") {
+        setError("Connection timed out. Check your internet and try again.");
+      } else {
+        setError("Could not connect. Check your internet and try again.");
+      }
+    } finally {
+      setLoading(false);
+      stopSlow();
+    }
+  };
+
+  // ── Step 2: submit name + join ─────────────────────────────────────────────
+  const handleJoin = async () => {
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setError("Please enter your name so your teacher knows it's you.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    startSlow();
+    try {
+      await joinAnonymous(code.trim().toUpperCase(), trimmedName);
       // _layout.tsx sees the new token and redirects to /(tabs) automatically
     } catch (e: any) {
       const status = e?.response?.status;
-      setError(
-        status === 404
-          ? "Class not found. Double-check the code with your teacher."
-          : status === 400
-          ? "That session is no longer active."
-          : "Could not connect. Check your internet and try again.",
-      );
+      if (status === 404) {
+        // Session may have ended while entering the name — go back to code step
+        setError("Session ended. Ask your teacher for a new code.");
+        setStep("code");
+        setCode("");
+      } else if (e.code === "ECONNABORTED") {
+        setError("Connection timed out. Check your internet and try again.");
+      } else {
+        setError("Could not connect. Check your internet and try again.");
+      }
     } finally {
       setLoading(false);
+      stopSlow();
     }
   };
 
@@ -77,40 +140,95 @@ export default function JoinScreen() {
             Your voice matters
           </Animated.Text>
 
-          {/* Entry card */}
-          <Animated.View entering={FadeInDown.delay(240).duration(450)} style={s.card}>
-            <Text style={s.cardTitle}>Enter Class Code</Text>
-            <Text style={s.cardSub}>Ask your teacher for today's code</Text>
-
-            <TextInput
-              ref={inputRef}
-              style={[s.codeInput, error ? s.codeInputError : null]}
-              value={code}
-              onChangeText={t => { setCode(t.toUpperCase()); setError(null); }}
-              placeholder="e.g.  ABC123"
-              placeholderTextColor="#94A3B8"
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={8}
-              returnKeyType="go"
-              onSubmitEditing={handleJoin}
-              editable={!loading}
-            />
-
-            {error ? <Text style={s.errorText}>{error}</Text> : null}
-
-            <TouchableOpacity
-              style={[s.joinBtn, loading && s.joinBtnDisabled]}
-              onPress={handleJoin}
-              disabled={loading}
-              activeOpacity={0.85}
+          {/* ── Step 1: Code ── */}
+          {step === "code" && (
+            <Animated.View
+              key="code-card"
+              entering={FadeInDown.delay(240).duration(400)}
+              style={s.card}
             >
-              {loading
-                ? <ActivityIndicator color="#fff" size="small" />
-                : <Text style={s.joinBtnText}>Join Class</Text>
-              }
-            </TouchableOpacity>
-          </Animated.View>
+              <Text style={s.cardTitle}>Enter Class Code</Text>
+              <Text style={s.cardSub}>Ask your teacher for today's code</Text>
+
+              <TextInput
+                ref={codeRef}
+                style={[s.codeInput, error ? s.inputError : null]}
+                value={code}
+                onChangeText={t => { setCode(t.toUpperCase()); setError(null); }}
+                placeholder="e.g.  ABC123"
+                placeholderTextColor="#94A3B8"
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={8}
+                returnKeyType="next"
+                onSubmitEditing={handleCodeNext}
+                editable={!loading}
+              />
+
+              {error  ? <Text style={s.errorText}>{error}</Text>  : null}
+              {slowConn ? <Text style={s.slowText}>⏳ Waking up server, please wait…</Text> : null}
+
+              <TouchableOpacity
+                style={[s.btn, loading && s.btnDisabled]}
+                onPress={handleCodeNext}
+                disabled={loading}
+                activeOpacity={0.85}
+              >
+                {loading
+                  ? <ActivityIndicator color="#fff" size="small" />
+                  : <Text style={s.btnText}>Next →</Text>
+                }
+              </TouchableOpacity>
+            </Animated.View>
+          )}
+
+          {/* ── Step 2: Name ── */}
+          {step === "name" && (
+            <Animated.View
+              key="name-card"
+              entering={SlideInRight.duration(300)}
+              style={s.card}
+            >
+              <TouchableOpacity onPress={() => { setStep("code"); setError(null); }} style={s.backBtn}>
+                <Text style={s.backBtnText}>← Change code</Text>
+              </TouchableOpacity>
+
+              <Text style={s.cardTitle}>What's your name?</Text>
+              <Text style={s.cardSub}>
+                So <Text style={s.teacherHighlight}>{teacherName}</Text> knows it's you
+              </Text>
+
+              <TextInput
+                ref={nameRef}
+                style={[s.nameInput, error ? s.inputError : null]}
+                value={name}
+                onChangeText={t => { setName(t); setError(null); }}
+                placeholder="Your first name"
+                placeholderTextColor="#94A3B8"
+                autoCapitalize="words"
+                autoCorrect={false}
+                maxLength={40}
+                returnKeyType="go"
+                onSubmitEditing={handleJoin}
+                editable={!loading}
+              />
+
+              {error    ? <Text style={s.errorText}>{error}</Text>    : null}
+              {slowConn ? <Text style={s.slowText}>⏳ Waking up server, please wait…</Text> : null}
+
+              <TouchableOpacity
+                style={[s.btn, loading && s.btnDisabled]}
+                onPress={handleJoin}
+                disabled={loading}
+                activeOpacity={0.85}
+              >
+                {loading
+                  ? <ActivityIndicator color="#fff" size="small" />
+                  : <Text style={s.btnText}>Join Class</Text>
+                }
+              </TouchableOpacity>
+            </Animated.View>
+          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -134,7 +252,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 28,
   },
 
-  // ── Logo (matches splash) ──────────────────────────────────────────────────
+  // ── Logo ──────────────────────────────────────────────────────────────────
   logoWrap: {
     width: 80, height: 80,
     borderRadius: 24,
@@ -174,6 +292,10 @@ const s = StyleSheet.create({
     shadowRadius: 24,
     elevation: 10,
   },
+
+  backBtn:     { marginBottom: 10 },
+  backBtnText: { fontSize: 13, color: TEAL, fontWeight: "600" },
+
   cardTitle: {
     fontSize: 20, fontWeight: "800", color: NAVY,
     marginBottom: 4, letterSpacing: -0.3,
@@ -181,32 +303,42 @@ const s = StyleSheet.create({
   cardSub: {
     fontSize: 14, color: SLATE, fontWeight: "500", marginBottom: 22,
   },
+  teacherHighlight: { color: TEAL, fontWeight: "700" },
 
   codeInput: {
     backgroundColor: "#F1F5F9",
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderWidth: 1.5, borderColor: "#E2E8F0",
     borderRadius: 12,
-    paddingVertical: 16,
-    paddingHorizontal: 18,
-    fontSize: 22,
-    fontWeight: "700",
-    color: NAVY,
-    letterSpacing: 4,
+    paddingVertical: 16, paddingHorizontal: 18,
+    fontSize: 24, fontWeight: "700",
+    color: NAVY, letterSpacing: 5,
     textAlign: "center",
     marginBottom: 10,
   },
-  codeInputError: {
+  nameInput: {
+    backgroundColor: "#F1F5F9",
+    borderWidth: 1.5, borderColor: "#E2E8F0",
+    borderRadius: 12,
+    paddingVertical: 16, paddingHorizontal: 18,
+    fontSize: 18, fontWeight: "600",
+    color: NAVY,
+    marginBottom: 10,
+  },
+  inputError: {
     borderColor: "#EF4444",
     backgroundColor: "#FEF2F2",
   },
 
   errorText: {
     fontSize: 13, color: "#EF4444", fontWeight: "500",
-    marginBottom: 12, textAlign: "center",
+    marginBottom: 8, textAlign: "center",
+  },
+  slowText: {
+    fontSize: 12, color: SLATE, fontWeight: "500",
+    marginBottom: 8, textAlign: "center",
   },
 
-  joinBtn: {
+  btn: {
     backgroundColor: TEAL,
     borderRadius: 12,
     paddingVertical: 16,
@@ -218,8 +350,8 @@ const s = StyleSheet.create({
     shadowRadius: 10,
     elevation: 6,
   },
-  joinBtnDisabled: { opacity: 0.65 },
-  joinBtnText: {
+  btnDisabled: { opacity: 0.65 },
+  btnText: {
     color: "#fff", fontSize: 16, fontWeight: "700", letterSpacing: 0.3,
   },
 });
