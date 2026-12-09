@@ -3,13 +3,14 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeOutUp, SlideInRight, SlideOutLeft } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, SlideInRight } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import axios from "axios";
 import { useAuth } from "../contexts/AuthContext";
@@ -118,142 +119,126 @@ export default function JoinScreen() {
   };
 
   return (
-    <SafeAreaView style={s.safe}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={s.flex}
-      >
-        {/* Decorative rings */}
-        <View style={[s.ring, { width: 320, height: 320, bottom: -100, right: -100 }]} />
-        <View style={[s.ring, { width: 220, height: 220, top: -80, left: -60 }]} />
+    <View style={s.root}>
+      {/* Decorative rings — outside the layout tree so they never affect flex widths */}
+      <View style={[s.ring, { width: 320, height: 320, bottom: -100, right: -100 }]} />
+      <View style={[s.ring, { width: 220, height: 220, top: -80, left: -60 }]} />
 
-        <View style={s.inner}>
-          {/* Logo */}
-          <Animated.View entering={FadeIn.duration(400)} style={s.logoWrap}>
-            <View style={s.logoInner}>
-              <View style={s.orbit3} />
-              <View style={s.orbit2} />
-              <View style={s.orbit1} />
-              <View style={s.core} />
-            </View>
-          </Animated.View>
-
-          <Animated.Text entering={FadeInDown.delay(80).duration(400)} style={s.appName}>
-            VocaLink
-          </Animated.Text>
-          <Animated.Text entering={FadeInDown.delay(150).duration(400)} style={s.tagline}>
-            Your voice matters
-          </Animated.Text>
-
-          {/* ── Step 1: Code ── */}
-          {step === "code" && (
-            <Animated.View
-              key="code-card"
-              entering={FadeInDown.delay(240).duration(400)}
-              style={s.card}
-            >
-              <Text style={s.cardTitle}>Enter Class Code</Text>
-              <Text style={s.cardSub}>Ask your teacher for today's code</Text>
-
-              <TextInput
-                ref={codeRef}
-                style={[s.codeInput, error ? s.inputError : null]}
-                value={code}
-                onChangeText={t => { setCode(t.toUpperCase()); setError(null); }}
-                placeholder="e.g.  ABC123"
-                placeholderTextColor="#94A3B8"
-                autoCapitalize="characters"
-                autoCorrect={false}
-                maxLength={8}
-                returnKeyType="next"
-                onSubmitEditing={handleCodeNext}
-                editable={!loading}
-              />
-
-              {error  ? <Text style={s.errorText}>{error}</Text>  : null}
-              {slowConn ? <Text style={s.slowText}>⏳ Waking up server, please wait…</Text> : null}
-
-              <TouchableOpacity
-                style={[s.btn, loading && s.btnDisabled]}
-                onPress={handleCodeNext}
-                disabled={loading}
-                activeOpacity={0.85}
-              >
-                {loading
-                  ? <ActivityIndicator color="#fff" size="small" />
-                  : <Text style={s.btnText}>Next →</Text>
-                }
-              </TouchableOpacity>
+      <SafeAreaView style={s.safe}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={s.kav}
+        >
+          <ScrollView
+            contentContainerStyle={s.scroll}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Logo */}
+            <Animated.View entering={FadeIn.duration(400)} style={s.logoWrap}>
+              <View style={s.logoInner}>
+                <View style={s.orbit3} />
+                <View style={s.orbit2} />
+                <View style={s.orbit1} />
+                <View style={s.core} />
+              </View>
             </Animated.View>
-          )}
 
-          {/* ── Step 2: Name ── */}
-          {step === "name" && (
-            <Animated.View
-              key="name-card"
-              entering={SlideInRight.duration(300)}
-              style={s.card}
-            >
-              <TouchableOpacity onPress={() => { setStep("code"); setError(null); }} style={s.backBtn}>
-                <Text style={s.backBtnText}>← Change code</Text>
-              </TouchableOpacity>
+            <Animated.Text entering={FadeInDown.delay(80).duration(400)} style={s.appName}>
+              VocaLink
+            </Animated.Text>
+            <Animated.Text entering={FadeInDown.delay(150).duration(400)} style={s.tagline}>
+              Your voice matters
+            </Animated.Text>
 
-              <Text style={s.cardTitle}>What's your name?</Text>
-              <Text style={s.cardSub}>
-                So <Text style={s.teacherHighlight}>{teacherName}</Text> knows it's you
-              </Text>
+            {/* ── Step 1: Code ── */}
+            {step === "code" && (
+              <Animated.View key="code-card" entering={FadeInDown.delay(240).duration(400)} style={s.card}>
+                <Text style={s.cardTitle}>Enter Class Code</Text>
+                <Text style={s.cardSub}>Ask your teacher for today's code</Text>
 
-              <TextInput
-                ref={nameRef}
-                style={[s.nameInput, error ? s.inputError : null]}
-                value={name}
-                onChangeText={t => { setName(t); setError(null); }}
-                placeholder="Your first name"
-                placeholderTextColor="#94A3B8"
-                autoCapitalize="words"
-                autoCorrect={false}
-                maxLength={40}
-                returnKeyType="go"
-                onSubmitEditing={handleJoin}
-                editable={!loading}
-              />
+                <TextInput
+                  ref={codeRef}
+                  style={[s.codeInput, error ? s.inputError : null]}
+                  value={code}
+                  onChangeText={t => { setCode(t.toUpperCase()); setError(null); }}
+                  placeholder="e.g.  ABC123"
+                  placeholderTextColor="#94A3B8"
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  maxLength={8}
+                  returnKeyType="next"
+                  onSubmitEditing={handleCodeNext}
+                  editable={!loading}
+                />
 
-              {error    ? <Text style={s.errorText}>{error}</Text>    : null}
-              {slowConn ? <Text style={s.slowText}>⏳ Waking up server, please wait…</Text> : null}
+                {error    ? <Text style={s.errorText}>{error}</Text>    : null}
+                {slowConn ? <Text style={s.slowText}>⏳ Waking up server…</Text> : null}
 
-              <TouchableOpacity
-                style={[s.btn, loading && s.btnDisabled]}
-                onPress={handleJoin}
-                disabled={loading}
-                activeOpacity={0.85}
-              >
-                {loading
-                  ? <ActivityIndicator color="#fff" size="small" />
-                  : <Text style={s.btnText}>Join Class</Text>
-                }
-              </TouchableOpacity>
-            </Animated.View>
-          )}
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+                <TouchableOpacity style={[s.btn, loading && s.btnDisabled]} onPress={handleCodeNext} disabled={loading} activeOpacity={0.85}>
+                  {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.btnText}>Next →</Text>}
+                </TouchableOpacity>
+              </Animated.View>
+            )}
+
+            {/* ── Step 2: Name ── */}
+            {step === "name" && (
+              <Animated.View key="name-card" entering={SlideInRight.duration(300)} style={s.card}>
+                <TouchableOpacity onPress={() => { setStep("code"); setError(null); }} style={s.backBtn}>
+                  <Text style={s.backBtnText}>← Change code</Text>
+                </TouchableOpacity>
+
+                <Text style={s.cardTitle}>What's your name?</Text>
+                <Text style={s.cardSub}>
+                  So <Text style={s.teacherHighlight}>{teacherName}</Text> knows it's you
+                </Text>
+
+                <TextInput
+                  ref={nameRef}
+                  style={[s.nameInput, error ? s.inputError : null]}
+                  value={name}
+                  onChangeText={t => { setName(t); setError(null); }}
+                  placeholder="Your first name"
+                  placeholderTextColor="#94A3B8"
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  maxLength={40}
+                  returnKeyType="go"
+                  onSubmitEditing={handleJoin}
+                  editable={!loading}
+                />
+
+                {error    ? <Text style={s.errorText}>{error}</Text>    : null}
+                {slowConn ? <Text style={s.slowText}>⏳ Waking up server…</Text> : null}
+
+                <TouchableOpacity style={[s.btn, loading && s.btnDisabled]} onPress={handleJoin} disabled={loading} activeOpacity={0.85}>
+                  {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.btnText}>Join Class</Text>}
+                </TouchableOpacity>
+              </Animated.View>
+            )}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  safe:  { flex: 1, backgroundColor: NAVY, overflow: "hidden" },
-  flex:  { flex: 1 },
+  root: { flex: 1, backgroundColor: NAVY },
+  safe: { flex: 1 },
+  kav:  { flex: 1 },
+  scroll: {
+    flexGrow: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 24,
+    paddingVertical: 40,
+  },
   ring: {
     position: "absolute",
     borderRadius: 9999,
     borderWidth: 1,
     borderColor: "rgba(26,173,220,0.12)",
-  },
-
-  inner: {
-    flex: 1,
-    flexDirection: "column",
-    justifyContent: "center",
   },
 
   // ── Logo ──────────────────────────────────────────────────────────────────
@@ -287,7 +272,7 @@ const s = StyleSheet.create({
 
   // ── Card ──────────────────────────────────────────────────────────────────
   card: {
-    marginHorizontal: 24,
+    alignSelf: "stretch",
     backgroundColor: "#fff",
     borderRadius: 20,
     padding: 28,
