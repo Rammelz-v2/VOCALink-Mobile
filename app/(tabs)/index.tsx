@@ -107,10 +107,12 @@ export default function SessionApp() {
         {
           text: "Leave",
           style: "destructive",
-          onPress: async () => {
+          onPress: () => {
+            // Clear hadSessionRef first so the auto-redirect effect doesn't
+            // also fire when sessionCode flips to null below.
+            hadSessionRef.current = false;
             leaveSession();
-            await logout();
-            router.replace("/join");
+            logout().then(() => router.replace("/join"));
           },
         },
       ],
