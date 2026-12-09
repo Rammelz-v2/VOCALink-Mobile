@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 import Animated, {
   FadeIn,
+  FadeInDown,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -22,6 +23,41 @@ import LiveCC                from "../../components/screens/livecc";
 import BottomNav, { TabName } from "../../components/ui/BottomNav";
 import TeacherNotifBanner    from "../../components/ui/TeacherNotifBanner";
 import { Colors as C }       from "../../constants/tokens";
+
+const TEAL = "#1AADDC";
+const NAVY = "#0F172A";
+
+// ── Joining splash — shown while session code is being restored from storage ──
+function JoiningSplash() {
+  const pulse = useSharedValue(1);
+  useEffect(() => {
+    pulse.value = withRepeat(
+      withSequence(withTiming(0.6, { duration: 800 }), withTiming(1, { duration: 800 })),
+      -1, true,
+    );
+  }, []);
+  const pulseStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
+
+  return (
+    <View style={ss.splashRoot}>
+      <Animated.View entering={FadeIn.duration(300)} style={ss.splashLogoWrap}>
+        <View style={ss.splashLogoInner}>
+          <View style={ss.splashOrbit3} />
+          <View style={ss.splashOrbit2} />
+          <View style={ss.splashOrbit1} />
+          <View style={ss.splashCore} />
+        </View>
+      </Animated.View>
+      <Animated.Text entering={FadeInDown.delay(80).duration(300)} style={ss.splashTitle}>
+        VocaLink
+      </Animated.Text>
+      <Animated.View entering={FadeInDown.delay(160).duration(300)} style={ss.splashSubRow}>
+        <Animated.View style={[ss.splashDot, pulseStyle]} />
+        <Text style={ss.splashSub}>Joining your class…</Text>
+      </Animated.View>
+    </View>
+  );
+}
 
 // ── Pulsing live dot ──────────────────────────────────────────────────────────
 function LiveDot() {
@@ -74,9 +110,23 @@ export default function SessionApp() {
 
   const [active,       setActive]       = useState<TabName>("board");
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [splashDone,   setSplashDone]   = useState(false);
 
-  const { sessionCode, leaveSession } = useSessionManager();
+  const { sessionCode, leaveSession, sessionLoading } = useSessionManager();
+  const mountTimeRef = useRef(Date.now());
+
+  // Keep the joining splash up for at least 1.2 s after mount so the
+  // transition feels intentional rather than a flash of empty state.
+  useEffect(() => {
+    if (sessionLoading) return;
+    const elapsed   = Date.now() - mountTimeRef.current;
+    const remaining = Math.max(0, 1200 - elapsed);
+    const t = setTimeout(() => setSplashDone(true), remaining);
+    return () => clearTimeout(t);
+  }, [sessionLoading]);
   const { notif, dismissNotif }       = useTeacherNotif(lines);
+
+  if (!splashDone) return <JoiningSplash />;
 
   // Keep board mounted after first visit to avoid Reanimated remount lag
   const [boardMounted, setBoardMounted] = useState(false);
@@ -166,6 +216,39 @@ export default function SessionApp() {
 }
 
 const ss = StyleSheet.create({
+  // ── Joining splash ─────────────────────────────────────────────────────────
+  splashRoot: {
+    flex: 1, backgroundColor: NAVY,
+    alignItems: "center", justifyContent: "center",
+  },
+  splashLogoWrap: {
+    width: 88, height: 88, borderRadius: 26,
+    backgroundColor: TEAL,
+    alignItems: "center", justifyContent: "center",
+    marginBottom: 22,
+    shadowColor: TEAL,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.55, shadowRadius: 30,
+    elevation: 16,
+  },
+  splashLogoInner: { width: 46, height: 46, alignItems: "center", justifyContent: "center" },
+  splashCore:   { position: "absolute", width: 10, height: 10, borderRadius: 5, backgroundColor: "#fff" },
+  splashOrbit1: { position: "absolute", width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: "#fff" },
+  splashOrbit2: { position: "absolute", width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.55)" },
+  splashOrbit3: { position: "absolute", width: 46, height: 46, borderRadius: 23, borderWidth: 1,   borderColor: "rgba(255,255,255,0.25)" },
+  splashTitle: {
+    fontSize: 32, fontWeight: "800", color: "#fff", letterSpacing: -0.5,
+  },
+  splashSubRow: {
+    flexDirection: "row", alignItems: "center", gap: 7, marginTop: 10,
+  },
+  splashDot: {
+    width: 7, height: 7, borderRadius: 4, backgroundColor: TEAL,
+  },
+  splashSub: {
+    fontSize: 14, color: "rgba(255,255,255,0.5)", fontWeight: "500",
+  },
+
   root:   { flex: 1, backgroundColor: C.bg },
   screen: { flex: 1 },
   show:   { flex: 1 },

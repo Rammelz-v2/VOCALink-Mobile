@@ -11,19 +11,22 @@ export function useSessionManager() {
   const { token, user }        = useAuth();
   const { updateSessionCode }  = useLiveCC();
 
-  const [sessionCode, setSessionCode] = useState<string | null>(null);
-  const [joining,     setJoining]     = useState(false);
-  const [joinError,   setJoinError]   = useState<string | null>(null);
+  const [sessionCode,    setSessionCode]    = useState<string | null>(null);
+  const [joining,        setJoining]        = useState(false);
+  const [joinError,      setJoinError]      = useState<string | null>(null);
+  const [sessionLoading, setSessionLoading] = useState(true);
 
   const prevTokenRef = useRef<string | null>(null);
   useEffect(() => {
     if (token) prevTokenRef.current = token;
   }, [token]);
 
-  // Restore session code from storage immediately — no network wait
+  // Restore session code from storage immediately — no network wait.
+  // sessionLoading stays true until this resolves so the UI can show a splash.
   useEffect(() => {
     storage.getItem(SESSION_CODE_KEY).then(code => {
       if (code) setSessionCode(code);
+      setSessionLoading(false);
     });
   }, []);
 
@@ -137,5 +140,5 @@ export function useSessionManager() {
     setJoinError(null);
   }, [token]);
 
-  return { sessionCode, joining, joinError, joinSession, leaveSession };
+  return { sessionCode, joining, joinError, joinSession, leaveSession, sessionLoading };
 }

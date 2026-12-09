@@ -37,21 +37,26 @@ function CodeBox({ char, active }: { char: string; active: boolean }) {
 
 const cb = StyleSheet.create({
   box: {
-    width: 46, height: 56, borderRadius: 12,
+    width: 50, height: 62, borderRadius: 14,
     borderWidth: 1.5, borderColor: "rgba(255,255,255,0.1)",
     backgroundColor: "rgba(255,255,255,0.04)",
     alignItems: "center", justifyContent: "center",
   },
   boxActive: {
     borderColor: TEAL,
-    backgroundColor: "rgba(26,173,220,0.08)",
+    backgroundColor: "rgba(26,173,220,0.1)",
+    shadowColor: TEAL,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.5,
+    shadowRadius: 8,
+    elevation: 4,
   },
   boxFilled: {
-    borderColor: "rgba(255,255,255,0.18)",
-    backgroundColor: "rgba(255,255,255,0.07)",
+    borderColor: "rgba(255,255,255,0.22)",
+    backgroundColor: "rgba(255,255,255,0.09)",
   },
-  char: { fontSize: 22, fontWeight: "700", color: "#fff" },
-  cursor: { width: 2, height: 22, borderRadius: 1, backgroundColor: TEAL },
+  char: { fontSize: 24, fontWeight: "800", color: "#fff" },
+  cursor: { width: 2, height: 24, borderRadius: 1, backgroundColor: TEAL },
 });
 
 export default function JoinScreen() {
@@ -147,8 +152,13 @@ export default function JoinScreen() {
 
           {/* ── Brand ── */}
           <Animated.View entering={FadeIn.duration(500)} style={s.brand}>
-            <View style={s.mark}>
-              <Text style={s.markText}>VL</Text>
+            <View style={s.logoWrap}>
+              <View style={s.logoInner}>
+                <View style={s.orbit3} />
+                <View style={s.orbit2} />
+                <View style={s.orbit1} />
+                <View style={s.core} />
+              </View>
             </View>
             <Text style={s.appName}>VocaLink</Text>
             <Text style={s.appSub}>Classroom communication</Text>
@@ -277,18 +287,22 @@ const s = StyleSheet.create({
     justifyContent: "center",
     paddingBottom: 16,
   },
-  mark: {
-    width: 68, height: 68, borderRadius: 20,
+  logoWrap: {
+    width: 88, height: 88, borderRadius: 26,
     backgroundColor: TEAL,
     alignItems: "center", justifyContent: "center",
-    marginBottom: 14,
+    marginBottom: 20,
     shadowColor: TEAL,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.5, shadowRadius: 22,
-    elevation: 10,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.6, shadowRadius: 32,
+    elevation: 16,
   },
-  markText: { fontSize: 24, fontWeight: "900", color: "#fff", letterSpacing: -0.5 },
-  appName:  { fontSize: 26, fontWeight: "800", color: "#fff", letterSpacing: -0.4 },
+  logoInner: { width: 46, height: 46, alignItems: "center", justifyContent: "center" },
+  core:   { position: "absolute", width: 10, height: 10, borderRadius: 5,  backgroundColor: "#fff" },
+  orbit1: { position: "absolute", width: 22, height: 22, borderRadius: 11, borderWidth: 2,   borderColor: "#fff" },
+  orbit2: { position: "absolute", width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.55)" },
+  orbit3: { position: "absolute", width: 46, height: 46, borderRadius: 23, borderWidth: 1,   borderColor: "rgba(255,255,255,0.25)" },
+  appName:  { fontSize: 32, fontWeight: "800", color: "#fff", letterSpacing: -0.5 },
   appSub:   { fontSize: 13, color: "rgba(255,255,255,0.38)", marginTop: 5, letterSpacing: 0.2 },
 
   // Sheet
@@ -314,13 +328,13 @@ const s = StyleSheet.create({
   // Typography
   stepTag: {
     fontSize: 11, fontWeight: "700", color: TEAL,
-    letterSpacing: 1.2, textTransform: "uppercase", marginBottom: 6,
+    letterSpacing: 1.4, textTransform: "uppercase", marginBottom: 8,
   },
   heading: {
-    fontSize: 24, fontWeight: "800", color: "#fff",
-    letterSpacing: -0.4, marginBottom: 5,
+    fontSize: 28, fontWeight: "800", color: "#fff",
+    letterSpacing: -0.5, marginBottom: 6,
   },
-  sub: { fontSize: 14, color: "rgba(255,255,255,0.45)", marginBottom: 26 },
+  sub: { fontSize: 14, color: "rgba(255,255,255,0.45)", marginBottom: 28 },
   hl:  { color: TEAL, fontWeight: "700" },
 
   // OTP
