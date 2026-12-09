@@ -69,10 +69,10 @@ function RootNavigator() {
 
   useEffect(() => {
     if (isLoading) return;
-    const inAuthGroup = segments[0] === '(auth)';
-    if (!token && !inAuthGroup) {
-      router.replace('/(auth)/login');
-    } else if (token && inAuthGroup) {
+    const onJoin = segments[0] === 'join';
+    if (!token && !onJoin) {
+      router.replace('/join');
+    } else if (token && onJoin) {
       router.replace('/(tabs)');
     }
   }, [token, isLoading, segments]);
@@ -83,7 +83,7 @@ function RootNavigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(auth)" />
+      <Stack.Screen name="join" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="edit-profile" />
     </Stack>

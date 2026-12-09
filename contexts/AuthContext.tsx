@@ -38,6 +38,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   updateProfile: (data: Partial<User>) => Promise<void>;
   deleteAccount: () => Promise<void>;
+  joinAnonymous: (code: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -134,8 +135,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setUser(null);
   };
 
+  const joinAnonymous = async (code: string) => {
+    const res = await axios.post(`${API_BASE_URL}/sessions/join-anonymous/`, { code });
+    const { token: accessToken, user_id } = res.data;
+    await storage.setItem(TOKEN_KEY, accessToken);
+    setToken(accessToken);
+    setUser({ id: user_id, username: "Student", email: "", status: "STUDENT" });
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, signup, logout, updateProfile, deleteAccount }}>
+    <AuthContext.Provider value={{ user, token, isLoading, login, signup, logout, updateProfile, deleteAccount, joinAnonymous }}>
       {children}
     </AuthContext.Provider>
   );

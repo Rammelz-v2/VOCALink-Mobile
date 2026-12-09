@@ -19,6 +19,6 @@ export default function Index() {
     return <Redirect href="/(tabs)" />;
   }
 
-  // Otherwise, send them to login
-  return <Redirect href="/(auth)/login" />;
+  // No token — go to the join screen
+  return <Redirect href="/join" />;
 }
