@@ -254,7 +254,6 @@ const s = StyleSheet.create({
     flex: 1,
     flexDirection: "column",
     justifyContent: "center",
-    paddingHorizontal: 24,
   },
 
   // ── Logo ──────────────────────────────────────────────────────────────────
@@ -288,6 +287,7 @@ const s = StyleSheet.create({
 
   // ── Card ──────────────────────────────────────────────────────────────────
   card: {
+    marginHorizontal: 24,
     backgroundColor: "#fff",
     borderRadius: 20,
     padding: 28,
