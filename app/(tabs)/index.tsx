@@ -204,7 +204,7 @@ export default function SessionApp() {
       )}
 
       {showSettings && (
-        <View style={ss.overlay}>
+        <View style={ss.settingsOverlay}>
           <SafeAreaView style={ss.settingsSheet}>
             <View style={ss.settingsHeader}>
               <Text style={ss.settingsTitle}>Settings</Text>
@@ -329,6 +329,10 @@ const ss = StyleSheet.create({
   },
 
   // ── Settings overlay ───────────────────────────────────────────────────────
+  settingsOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 999,
+  },
   settingsSheet: {
     flex: 1,
     backgroundColor: "#0F172A",
