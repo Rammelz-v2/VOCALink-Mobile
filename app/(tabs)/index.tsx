@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -72,7 +72,8 @@ export default function SessionApp() {
   const insets     = useSafeAreaInsets();
   const router     = useRouter();
 
-  const [active, setActive] = useState<TabName>("board");
+  const [active,       setActive]       = useState<TabName>("board");
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
   const { sessionCode, leaveSession } = useSessionManager();
   const { notif, dismissNotif }       = useTeacherNotif(lines);
@@ -98,25 +99,13 @@ export default function SessionApp() {
     }
   }, [sessionCode]);
 
-  const handleLeave = () => {
-    Alert.alert(
-      "Leave Session?",
-      "You'll be removed from the session and your teacher will be notified.",
-      [
-        { text: "Stay", style: "cancel" },
-        {
-          text: "Leave",
-          style: "destructive",
-          onPress: () => {
-            // Clear hadSessionRef first so the auto-redirect effect doesn't
-            // also fire when sessionCode flips to null below.
-            hadSessionRef.current = false;
-            leaveSession();
-            logout().then(() => router.replace("/join"));
-          },
-        },
-      ],
-    );
+  const handleLeave = () => setConfirmLeave(true);
+
+  const confirmLeaveNow = () => {
+    setConfirmLeave(false);
+    hadSessionRef.current = false;
+    leaveSession();
+    logout().then(() => router.replace("/join"));
   };
 
   return (
@@ -152,6 +141,25 @@ export default function SessionApp() {
           onDismiss={dismissNotif}
           onOpenLiveCC={() => setActive("livecc")}
         />
+      )}
+
+      {confirmLeave && (
+        <View style={ss.overlay}>
+          <View style={ss.dialog}>
+            <Text style={ss.dialogTitle}>Leave Session?</Text>
+            <Text style={ss.dialogBody}>
+              You'll be removed and your teacher will be notified.
+            </Text>
+            <View style={ss.dialogBtns}>
+              <TouchableOpacity style={ss.stayBtn} onPress={() => setConfirmLeave(false)} activeOpacity={0.8}>
+                <Text style={ss.stayText}>Stay</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={ss.leaveConfirmBtn} onPress={confirmLeaveNow} activeOpacity={0.8}>
+                <Text style={ss.leaveConfirmText}>Leave</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       )}
     </View>
   );
@@ -200,5 +208,50 @@ const ss = StyleSheet.create({
     shadowColor: "#EF4444",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.5, shadowRadius: 6, elevation: 4,
+  },
+
+  // ── Confirm overlay ────────────────────────────────────────────────────────
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 999,
+  },
+  dialog: {
+    backgroundColor: "#1E293B",
+    borderRadius: 20,
+    padding: 24,
+    width: "80%",
+    maxWidth: 320,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+  },
+  dialogTitle: {
+    fontSize: 18, fontWeight: "800", color: "#fff",
+    marginBottom: 8, letterSpacing: -0.3,
+  },
+  dialogBody: {
+    fontSize: 14, color: "rgba(255,255,255,0.55)",
+    lineHeight: 20, marginBottom: 24,
+  },
+  dialogBtns: {
+    flexDirection: "row", gap: 10,
+  },
+  stayBtn: {
+    flex: 1, paddingVertical: 13, borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    alignItems: "center",
+  },
+  stayText: {
+    color: "#fff", fontSize: 15, fontWeight: "700",
+  },
+  leaveConfirmBtn: {
+    flex: 1, paddingVertical: 13, borderRadius: 12,
+    backgroundColor: "#EF4444",
+    alignItems: "center",
+  },
+  leaveConfirmText: {
+    color: "#fff", fontSize: 15, fontWeight: "700",
   },
 });
