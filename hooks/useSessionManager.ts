@@ -70,19 +70,24 @@ export function useSessionManager() {
     }
   }, [user]);
 
-  // Poll to detect when session ends (backend inactivity auto-end)
+  // Poll to detect when session ends (backend inactivity auto-end).
+  // Runs immediately on mount so a stale stored code is cleared right away.
   useEffect(() => {
     if (!token || !sessionCode) return;
     const check = async () => {
       try {
         const res = await axios.get(
           `${API_BASE_URL}/sessions/student?session_code=${sessionCode}`,
-          { headers: { Authorization: `Bearer ${token}` } },
+          { headers: { Authorization: `Bearer ${token}` }, timeout: 8000 },
         );
-        if (!res.data.active) setSessionCode(null);
+        if (!res.data.active) {
+          storage.deleteItem(SESSION_CODE_KEY);
+          setSessionCode(null);
+        }
       } catch {}
     };
-    const interval = setInterval(check, 5000);
+    check();
+    const interval = setInterval(check, 3000);
     return () => clearInterval(interval);
   }, [token, sessionCode]);
 

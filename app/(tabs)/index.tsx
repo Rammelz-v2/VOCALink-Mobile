@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -82,6 +82,21 @@ export default function SessionApp() {
   useEffect(() => {
     if (active === "board") setBoardMounted(true);
   }, [active]);
+
+  // Auto-redirect to /join when the session ends while the student is in-app.
+  // hadSession tracks whether we ever had a live sessionCode so we don't
+  // redirect on the initial null→code→null restore cycle.
+  const hadSessionRef = useRef(false);
+  useEffect(() => {
+    if (sessionCode) {
+      hadSessionRef.current = true;
+    } else if (hadSessionRef.current) {
+      // sessionCode went from non-null to null — session ended
+      hadSessionRef.current = false;
+      leaveSession();
+      logout().then(() => router.replace("/join"));
+    }
+  }, [sessionCode]);
 
   const handleLeave = () => {
     Alert.alert(

@@ -229,25 +229,29 @@ const AACBoard: React.FC<AACBoardProps> = ({ onSendToTeacher, sessionCode }) => 
     });
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!selected.length || sent) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onSendToTeacher?.(messageText);
 
     const headers = { Authorization: `Bearer ${token}` };
-    axios.post(`${API_BASE_URL}/logs/`,
-      {
-        icon_id: "message",
-        icon_label: messageText,
-        message: messageText,
-        icon_sequence: selected.map(i => i.id),
-        session_code: sessionCode ?? undefined,
-      },
-      { headers }
-    ).catch(() => {});
-
-    setSent(true);
-    setTimeout(() => { setSent(false); setSelected([]); }, 2000);
+    try {
+      await axios.post(`${API_BASE_URL}/logs/`,
+        {
+          icon_id: "message",
+          icon_label: messageText,
+          message: messageText,
+          icon_sequence: selected.map(i => i.id),
+          session_code: sessionCode ?? undefined,
+        },
+        { headers, timeout: 10000 },
+      );
+      setSent(true);
+      setTimeout(() => { setSent(false); setSelected([]); }, 2000);
+    } catch {
+      setRequestSent("Could not send — check your connection and try again.");
+      setTimeout(() => setRequestSent(null), 3000);
+    }
   };
 
   if (!sessionCode) {
