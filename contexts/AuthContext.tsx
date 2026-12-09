@@ -5,6 +5,16 @@ import { API_BASE_URL } from '../constants/api';
 
 const TOKEN_KEY        = 'auth_token';
 const SESSION_CODE_KEY = 'session_code';
+const DEVICE_ID_KEY    = 'device_id';
+
+async function getOrCreateDeviceId(): Promise<string> {
+  let id = await storage.getItem(DEVICE_ID_KEY);
+  if (!id) {
+    id = Array.from({ length: 16 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
+    await storage.setItem(DEVICE_ID_KEY, id);
+  }
+  return id;
+}
 
 export interface User {
   id: number;
@@ -138,9 +148,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const joinAnonymous = async (code: string, name: string) => {
+    const deviceId = await getOrCreateDeviceId();
     const res = await axios.post(
       `${API_BASE_URL}/sessions/join-anonymous/`,
-      { code, name: name.trim() },
+      { code, name: name.trim(), device_id: deviceId },
       { timeout: 90000 },
     );
     const { token: accessToken, user_id, display_name, session_code } = res.data;

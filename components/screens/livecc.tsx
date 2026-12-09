@@ -54,15 +54,8 @@ const LiveCC: React.FC<LiveCCProps> = ({ setActive, sessionCode }) => {
           <Text style={s.noSessionEmoji}>🔒</Text>
           <Text style={[s.noSessionTitle, { color: colors.text }]}>No Active Session</Text>
           <Text style={[s.noSessionSub, { color: colors.text2 }]}>
-            Ask your teacher for the session code, then enter it on the Home screen to join.
+            Ask your teacher for the class code and open VocaLink to join.
           </Text>
-          <TouchableOpacity
-            style={s.noSessionBtn}
-            onPress={() => setActive?.("home")}
-            activeOpacity={0.82}
-          >
-            <Text style={s.noSessionBtnText}>Go to Home →</Text>
-          </TouchableOpacity>
         </Animated.View>
       </SafeAreaView>
     );
@@ -196,8 +189,6 @@ const s = StyleSheet.create({
   noSessionEmoji:  { fontSize: 64 },
   noSessionTitle:  { fontSize: 22, fontWeight: "800", color: "#F9FAFB", textAlign: "center" },
   noSessionSub:    { fontSize: FontSize.base, color: "#6B7280", textAlign: "center", lineHeight: 26 },
-  noSessionBtn:    { marginTop: 8, backgroundColor: "#1AADDC", borderRadius: 999, paddingHorizontal: 28, paddingVertical: 14 },
-  noSessionBtnText:{ fontSize: FontSize.base, fontWeight: "800", color: "#FFF" },
 
   // Caption area
   ccContainer: { flex: 1 },
