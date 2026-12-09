@@ -252,10 +252,9 @@ const s = StyleSheet.create({
 
   inner: {
     flex: 1,
-    alignItems: "center",
+    flexDirection: "column",
     justifyContent: "center",
     paddingHorizontal: 24,
-    width: "100%",
   },
 
   // ── Logo ──────────────────────────────────────────────────────────────────
@@ -264,6 +263,7 @@ const s = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: TEAL,
     alignItems: "center", justifyContent: "center",
+    alignSelf: "center",
     marginBottom: 18,
     shadowColor: TEAL,
     shadowOffset: { width: 0, height: 10 },
@@ -279,16 +279,15 @@ const s = StyleSheet.create({
 
   appName: {
     fontSize: 32, fontWeight: "800", color: "#fff",
-    letterSpacing: -0.5, marginBottom: 6,
+    letterSpacing: -0.5, marginBottom: 6, textAlign: "center",
   },
   tagline: {
     fontSize: 14, fontWeight: "500", color: "rgba(255,255,255,0.45)",
-    letterSpacing: 0.3, marginBottom: 44,
+    letterSpacing: 0.3, marginBottom: 44, textAlign: "center",
   },
 
   // ── Card ──────────────────────────────────────────────────────────────────
   card: {
-    alignSelf: "stretch",
     backgroundColor: "#fff",
     borderRadius: 20,
     padding: 28,
