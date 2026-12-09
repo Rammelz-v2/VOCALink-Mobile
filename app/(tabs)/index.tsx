@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View, SafeAreaView } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -204,17 +204,15 @@ export default function SessionApp() {
       )}
 
       {showSettings && (
-        <View style={ss.settingsOverlay}>
-          <SafeAreaView style={ss.settingsSheet}>
-            <View style={ss.settingsHeader}>
-              <Text style={ss.settingsTitle}>Settings</Text>
-              <TouchableOpacity onPress={() => setShowSettings(false)} style={ss.settingsClose} activeOpacity={0.7}>
-                <MaterialIcons name="close" size={22} color="rgba(255,255,255,0.6)" />
-              </TouchableOpacity>
-            </View>
-            <Text style={ss.settingsSub}>Changes apply to the board instantly</Text>
-            <SettingsPanel />
-          </SafeAreaView>
+        <View style={[ss.settingsOverlay, { paddingTop: insets.top + 8, paddingBottom: insets.bottom }]}>
+          <View style={ss.settingsHeader}>
+            <Text style={ss.settingsTitle}>Settings</Text>
+            <TouchableOpacity onPress={() => setShowSettings(false)} style={ss.settingsClose} activeOpacity={0.7}>
+              <MaterialIcons name="close" size={22} color="rgba(255,255,255,0.6)" />
+            </TouchableOpacity>
+          </View>
+          <Text style={ss.settingsSub}>Changes apply to the board instantly</Text>
+          <SettingsPanel />
         </View>
       )}
 
@@ -332,12 +330,8 @@ const ss = StyleSheet.create({
   settingsOverlay: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 999,
-  },
-  settingsSheet: {
-    flex: 1,
     backgroundColor: "#0F172A",
     paddingHorizontal: 24,
-    paddingTop: 8,
   },
   settingsHeader: {
     flexDirection: "row", alignItems: "center",
