@@ -21,6 +21,7 @@ import { API_BASE_URL } from "../../constants/api";
 import { useAuth } from "../../contexts/AuthContext";
 import { Colors as C, FontSize, Radius, Shadow, Spacing } from "../../constants/tokens";
 import { useTheme } from "../../contexts/ThemeContext";
+import { useAppSettings } from "../../contexts/AppSettingsContext";
 import type { AACCategory, AACIcon } from "../../constants/types";
 import { ScreenHeader } from "../ui/ScreenHeader";
 import { useLayout } from "../../hooks/useLayout";
@@ -51,10 +52,12 @@ interface AACBoardProps {
 const AACBoard: React.FC<AACBoardProps> = ({ onSendToTeacher, sessionCode }) => {
   const { token, user }  = useAuth();
   const { colors }       = useTheme();
+  const { iconSize }     = useAppSettings();
   const { lines }        = useLiveCC();
   const { sw: SW, aacCols: COLS, hPad: PAD, isTablet, isLandscape } = useLayout();
-  const CELL     = Math.floor((SW - PAD * 2 - GAP * (COLS - 1)) / COLS);
-  const EMOJI_SZ = Math.floor(CELL * (isTablet ? 0.38 : 0.44));
+  const CELL          = Math.floor((SW - PAD * 2 - GAP * (COLS - 1)) / COLS);
+  const iconMult      = iconSize === "small" ? 0.75 : iconSize === "large" ? 1.25 : 1.0;
+  const EMOJI_SZ      = Math.floor(CELL * (isTablet ? 0.38 : 0.44) * iconMult);
   const [category, setCategory] = useState<AACCategory>("all");
   const categoryRef   = useRef<AACCategory>("all");
   const catScrollRef  = useRef<ScrollView>(null);

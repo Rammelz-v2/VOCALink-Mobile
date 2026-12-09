@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import { CrossAlertProvider } from '../components/CrossAlert';
 import { ThemeProvider } from '../contexts/ThemeContext';
 import { LiveCCProvider } from '../contexts/LiveCCContext';
+import { AppSettingsProvider } from '../contexts/AppSettingsContext';
 
 // Keep the native splash visible until we're ready to show the app.
 SplashScreen.preventAutoHideAsync();
@@ -93,13 +94,15 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider>
-        <CrossAlertProvider>
-          <AuthProvider>
-            <LiveCCProvider>
-              <RootNavigator />
-            </LiveCCProvider>
-          </AuthProvider>
-        </CrossAlertProvider>
+        <AppSettingsProvider>
+          <CrossAlertProvider>
+            <AuthProvider>
+              <LiveCCProvider>
+                <RootNavigator />
+              </LiveCCProvider>
+            </AuthProvider>
+          </CrossAlertProvider>
+        </AppSettingsProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
   );

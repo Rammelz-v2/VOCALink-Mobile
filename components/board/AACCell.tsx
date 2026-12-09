@@ -5,6 +5,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { FontSize, Radius, Shadow } from "../../constants/tokens";
 import type { AACIcon } from "../../constants/types";
+import { useAppSettings } from "../../contexts/AppSettingsContext";
 
 interface AACCellProps {
   icon: AACIcon;
@@ -14,6 +15,9 @@ interface AACCellProps {
 }
 
 const AACCell: React.FC<AACCellProps> = React.memo(({ icon, onPress, size, emojiSize }) => {
+  const { showText, textSize } = useAppSettings();
+  const textPx = textSize === "small" ? 11 : textSize === "large" ? 17 : 13;
+
   const scale = useSharedValue(1);
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
@@ -23,7 +27,7 @@ const AACCell: React.FC<AACCellProps> = React.memo(({ icon, onPress, size, emoji
         onPressIn={() => { scale.value = withSpring(0.87, { damping: 10, stiffness: 500 }); }}
         onPressOut={() => { scale.value = withSpring(1, { damping: 8, stiffness: 200 }); }}
         onPress={() => onPress(icon)}
-        style={[s.base, { width: size, height: size + 30, backgroundColor: icon.bg }]}
+        style={[s.base, { width: size, height: showText ? size + 30 : size + 8, backgroundColor: icon.bg }]}
       >
         {icon.flagCode
           ? <Image
@@ -33,7 +37,11 @@ const AACCell: React.FC<AACCellProps> = React.memo(({ icon, onPress, size, emoji
             />
           : <Text style={{ fontSize: emojiSize }}>{icon.emoji}</Text>
         }
-        <Text style={[s.label, { width: size - 8 }]} numberOfLines={1}>{icon.label}</Text>
+        {showText && (
+          <Text style={[s.label, { width: size - 8, fontSize: textPx }]} numberOfLines={1}>
+            {icon.label}
+          </Text>
+        )}
       </Pressable>
     </Animated.View>
   );
