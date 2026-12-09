@@ -1,20 +1,23 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import * as Haptics from "expo-haptics";
-import { Colors as C, FontSize, Radius } from "../../constants/tokens";
+import IconImage from "./IconImage";
+import { COLOR_KEY_BY_CATEGORY, FontSize, MAX_FONT_SCALE, Radius, TOUCH_MIN } from "../../constants/tokens";
 import { useTheme } from "../../contexts/ThemeContext";
+import { useBoardColors } from "../../utils/boardColors";
 import type { AACCategory } from "../../constants/types";
 
-export const CATEGORIES: { id: AACCategory; label: string; emoji: string; color: string }[] = [
-  { id: "all",           label: "All",       emoji: "📋", color: "#475569" },
-  { id: "emotions",      label: "Feelings",  emoji: "😊", color: "#EC4899" },
-  { id: "classroom",     label: "Class",     emoji: "📖", color: "#8B5CF6" },
-  { id: "actions",       label: "Actions",   emoji: "✅", color: "#22C55E" },
-  { id: "communication", label: "Talk",      emoji: "💬", color: "#DB2777" },
-  { id: "people",        label: "People",    emoji: "👤", color: "#F97316" },
-  { id: "places",        label: "Places",    emoji: "📍", color: "#0D9488" },
-  { id: "math",          label: "Math",      emoji: "➕", color: "#2563EB" },
-  { id: "countries",     label: "Countries", emoji: "🚩", color: "#0369A1" },
+// Picture + word for each tab. The emoji names a bundled picture (constants/iconAssets.ts).
+export const CATEGORIES: { id: AACCategory; label: string; emoji: string }[] = [
+  { id: "all",           label: "All",       emoji: "📋" },
+  { id: "emotions",      label: "Feelings",  emoji: "😊" },
+  { id: "classroom",     label: "Class",     emoji: "📖" },
+  { id: "actions",       label: "Actions",   emoji: "✅" },
+  { id: "communication", label: "Talk",      emoji: "💬" },
+  { id: "people",        label: "People",    emoji: "👤" },
+  { id: "places",        label: "Places",    emoji: "📍" },
+  { id: "math",          label: "Math",      emoji: "➕" },
+  { id: "countries",     label: "Countries", emoji: "🚩" },
 ];
 
 interface CategoryTabsProps {
@@ -22,11 +25,12 @@ interface CategoryTabsProps {
   setCategory: (cat: AACCategory) => void;
   isTablet: boolean;
   hPad: number;
-  catScrollRef: React.RefObject<ScrollView>;
+  catScrollRef: React.RefObject<React.ElementRef<typeof ScrollView> | null>;
 }
 
 const CategoryTabs: React.FC<CategoryTabsProps> = ({ category, setCategory, isTablet, hPad, catScrollRef }) => {
   const { colors } = useTheme();
+  const { palette, ui } = useBoardColors();
 
   return (
     <ScrollView
@@ -35,31 +39,36 @@ const CategoryTabs: React.FC<CategoryTabsProps> = ({ category, setCategory, isTa
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={[s.row, { paddingHorizontal: hPad }]}
       style={s.wrap}
+      accessibilityRole="tablist"
     >
       {CATEGORIES.map(cat => {
         const active = category === cat.id;
+        const c = palette[COLOR_KEY_BY_CATEGORY[cat.id] ?? "all"];
         return (
-          <TouchableOpacity
+          <Pressable
             key={cat.id}
             onPress={() => { Haptics.selectionAsync(); setCategory(cat.id); }}
-            activeOpacity={0.8}
-            style={[
+            accessibilityRole="button"
+            accessibilityLabel={`${cat.label} words`}
+            accessibilityState={{ selected: active }}
+            style={({ pressed }) => [
               s.tab,
-              { backgroundColor: colors.surface },
-              active && { backgroundColor: cat.color, borderColor: cat.color },
               isTablet && s.tabTablet,
+              active
+                ? { backgroundColor: c.border, borderColor: c.border }
+                : { backgroundColor: colors.surface, borderColor: ui.tabInactiveBorder },
+              pressed && !active && { backgroundColor: c.fill },
             ]}
           >
-            <Text style={[s.emoji, isTablet && { fontSize: 24 }]}>{cat.emoji}</Text>
-            <Text style={[
-              s.label,
-              { color: colors.text2 },
-              active && s.labelActive,
-              isTablet && { fontSize: FontSize.base },
-            ]}>
+            <IconImage emoji={cat.emoji} label={cat.label} size={isTablet ? 30 : 26} />
+            <Text
+              style={[s.label, { color: active ? c.tabText : ui.tabInactiveText }, isTablet && s.labelTablet]}
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              numberOfLines={1}
+            >
               {cat.label}
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         );
       })}
     </ScrollView>
@@ -67,18 +76,16 @@ const CategoryTabs: React.FC<CategoryTabsProps> = ({ category, setCategory, isTa
 };
 
 const s = StyleSheet.create({
-  wrap:      { maxHeight: 78, flexGrow: 0 },
-  row:       { gap: 10, alignItems: "center", paddingVertical: 10 },
+  wrap: { flexGrow: 0 },
+  row:  { gap: 8, alignItems: "center", paddingVertical: 8 },
   tab: {
     flexDirection: "row", alignItems: "center", gap: 8,
-    paddingHorizontal: 18, paddingVertical: 12,
-    borderRadius: Radius.full, borderWidth: 1.5, borderColor: "rgba(0,0,0,0.08)",
-    minHeight: 52,
+    paddingHorizontal: 14, minHeight: TOUCH_MIN + 4,
+    borderRadius: Radius.full, borderWidth: 2,
   },
-  tabTablet:  { paddingHorizontal: 22, paddingVertical: 14, minHeight: 58 },
-  emoji:      { fontSize: 22 },
-  label:      { fontSize: FontSize.base, color: C.text2, fontWeight: "600" },
-  labelActive:{ color: C.white, fontWeight: "700" },
+  tabTablet:   { paddingHorizontal: 20, minHeight: 60 },
+  label:       { fontSize: FontSize.base, fontWeight: "800" },
+  labelTablet: { fontSize: FontSize.md },
 });
 
 export default CategoryTabs;

@@ -1,7 +1,9 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Colors as C, FontSize, Radius, Shadow } from "../../constants/tokens";
+import IconImage from "./IconImage";
+import { FontSize, MAX_FONT_SCALE, Radius, Shadow } from "../../constants/tokens";
 import { useTheme } from "../../contexts/ThemeContext";
+import { useBoardColors } from "../../utils/boardColors";
 
 interface ActionBarProps {
   hasSelection: boolean;
@@ -11,47 +13,66 @@ interface ActionBarProps {
   onSend: () => void;
 }
 
+/** Speak (the main action, twice as wide) and Send. */
 const ActionBar: React.FC<ActionBarProps> = ({ hasSelection, speaking, sent, onSpeak, onSend }) => {
   const { colors } = useTheme();
+  const { ui } = useBoardColors();
+  const speakDisabled = !hasSelection || speaking;
+  const sendDisabled = !hasSelection || sent;
 
   return (
     <View style={[s.container, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
       <Pressable
         onPress={onSpeak}
-        disabled={!hasSelection || speaking}
-        style={[s.btn, s.speakBtn, (!hasSelection || speaking) && s.disabled]}
+        disabled={speakDisabled}
+        accessibilityRole="button"
+        accessibilityLabel={speaking ? "Speaking" : "Speak the message"}
+        accessibilityState={{ disabled: speakDisabled, busy: speaking }}
+        style={({ pressed }) => [
+          s.btn, s.speak, Shadow.md,
+          { backgroundColor: ui.speakBg },
+          pressed && s.pressed, speakDisabled && s.disabled,
+        ]}
       >
-        <Text style={s.emoji}>🔊</Text>
-        <Text style={s.text}>{speaking ? "Speaking..." : "Speak"}</Text>
+        <IconImage emoji="🔊" label="" size={30} />
+        <Text style={[s.speakText, { color: ui.speakText }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {speaking ? "Speaking…" : "Speak"}
+        </Text>
       </Pressable>
 
       <Pressable
         onPress={onSend}
-        disabled={!hasSelection || sent}
-        style={[s.btn, s.sendBtn, (!hasSelection || sent) && s.disabled]}
+        disabled={sendDisabled}
+        accessibilityRole="button"
+        accessibilityLabel={sent ? "Sent to teacher" : "Send to teacher"}
+        accessibilityState={{ disabled: sendDisabled }}
+        style={({ pressed }) => [
+          s.btn, s.send,
+          { backgroundColor: ui.sendBg, borderColor: ui.sendBorder },
+          pressed && s.pressed, sendDisabled && s.disabled,
+        ]}
       >
-        <Text style={s.emoji}>{sent ? "✅" : "📤"}</Text>
-        <Text style={s.text}>{sent ? "Sent!" : "Send"}</Text>
+        <IconImage emoji={sent ? "✅" : "📤"} label="" size={24} />
+        <Text style={[s.sendText, { color: ui.sendText }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          {sent ? "Sent!" : "Send"}
+        </Text>
       </Pressable>
     </View>
   );
 };
 
 const s = StyleSheet.create({
-  container: {
-    flexDirection: "row", gap: 12, padding: 16,
-    borderTopWidth: 1,
-  },
+  container: { flexDirection: "row", gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1 },
   btn: {
-    flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
-    gap: 8, paddingVertical: 18, borderRadius: Radius.lg,
-    minHeight: 62, ...Shadow.md,
+    flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: 8, borderRadius: Radius.lg,
   },
-  speakBtn:  { backgroundColor: "#0F172A" },
-  sendBtn:   { backgroundColor: "#1AADDC" },
-  disabled:  { opacity: 0.4 },
-  emoji:     { fontSize: 22 },
-  text:      { fontSize: FontSize.md, fontWeight: "800", color: C.white },
+  speak:     { flex: 2, minHeight: 64 },
+  send:      { flex: 1, minHeight: 64, borderWidth: 2 },
+  speakText: { fontSize: FontSize.lg - 2, fontWeight: "900" },
+  sendText:  { fontSize: FontSize.md, fontWeight: "800" },
+  pressed:   { transform: [{ scale: 0.97 }] },
+  disabled:  { opacity: 0.45 },
 });
 
 export default ActionBar;

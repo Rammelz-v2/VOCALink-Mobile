@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Surfaces } from '../constants/tokens';
 
 const STORAGE_KEY = 'vocalink-theme';
 
@@ -18,9 +19,9 @@ export type ThemeColors = {
 };
 
 export const LIGHT: ThemeColors = {
-  bg:           '#F0F5F9',
-  surface:      '#FFFFFF',
-  border:       '#E2E8F0',
+  bg:           Surfaces.light.bg,
+  surface:      Surfaces.light.surface,
+  border:       Surfaces.light.border,
   borderSubtle: '#F1F5F9',
   text:         '#0F172A',
   text2:        '#475569',
@@ -31,9 +32,9 @@ export const LIGHT: ThemeColors = {
 };
 
 export const DARK: ThemeColors = {
-  bg:           '#0F172A',
-  surface:      '#1E293B',
-  border:       '#334155',
+  bg:           Surfaces.dark.bg,
+  surface:      Surfaces.dark.surface,
+  border:       Surfaces.dark.border,
   borderSubtle: '#1E293B',
   text:         '#E2E8F0',
   text2:        '#94A3B8',

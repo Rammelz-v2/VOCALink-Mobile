@@ -1,7 +1,9 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { Colors as C, FontSize, Radius, Shadow } from "../../constants/tokens";
-import { useTheme } from "../../contexts/ThemeContext";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import IconImage from "./IconImage";
+import { FontSize, MAX_FONT_SCALE, Radius, TOUCH_MIN } from "../../constants/tokens";
+import { useLayout } from "../../hooks/useLayout";
+import { useBoardColors } from "../../utils/boardColors";
 import type { AACIcon } from "../../constants/types";
 
 export interface Prediction {
@@ -15,40 +17,59 @@ interface SmartSuggestionsProps {
   onPress: (icon: AACIcon) => void;
 }
 
+/** "Suggested Next" row from the on-device LSTM: the same picture style as the board, a bit smaller. */
 const SmartSuggestions: React.FC<SmartSuggestionsProps> = ({ predictions, predictLoading, onPress }) => {
-  const { colors } = useTheme();
+  const { ui, forIcon } = useBoardColors();
+  const { isTablet } = useLayout();
+  const iconSize = isTablet ? 44 : 34;
 
   if (predictions.length === 0 && !predictLoading) return null;
 
   return (
-    <View style={[s.wrap, { backgroundColor: colors.tealLight, borderColor: "rgba(26,173,220,0.18)" }]}>
+    <View style={[s.wrap, { backgroundColor: ui.suggestBg, borderColor: ui.suggestBorder }]}>
       <View style={s.header}>
-        <Text style={s.title}>✨ Suggested Next</Text>
-        <Text style={s.badge}>LSTM</Text>
+        <IconImage emoji="✨" label="" size={18} />
+        <Text style={[s.title, { color: ui.suggestTitle }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Suggested Next</Text>
+        <Text style={[s.badge, { color: ui.badgeText, backgroundColor: ui.badgeBg }]}
+          maxFontSizeMultiplier={MAX_FONT_SCALE} accessibilityLabel="Predicted by the LSTM model">
+          LSTM
+        </Text>
       </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={s.row}
-      >
-        {predictions.filter(p => p.icon).map(({ icon, score }) => (
-          <TouchableOpacity
-            key={`pred-${icon.id}`}
-            onPress={() => onPress(icon)}
-            activeOpacity={0.75}
-            style={[s.chip, { backgroundColor: icon.bg ?? "#F1F5F9", opacity: predictLoading ? 0.6 : 1 }]}
-          >
-            <Text style={s.emoji}>{icon.emoji}</Text>
-            <Text style={s.label} numberOfLines={1}>{icon.label}</Text>
-            {score !== undefined && (
-              <Text style={s.score}>{Math.round(score * 100)}%</Text>
-            )}
-          </TouchableOpacity>
-        ))}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.row}>
+        {predictions.filter(p => p.icon).map(({ icon, score }) => {
+          const c = forIcon(icon);
+          return (
+            <Pressable
+              key={`pred-${icon.id}`}
+              onPress={() => onPress(icon)}
+              accessibilityRole="button"
+              accessibilityLabel={icon.label}
+              accessibilityHint="Suggested next word"
+              style={({ pressed }) => [
+                s.chip,
+                { backgroundColor: pressed ? c.border : c.fill, borderColor: c.border, opacity: predictLoading ? 0.6 : 1 },
+              ]}
+            >
+              {({ pressed }) => (
+                <>
+                  <IconImage iconId={icon.id} label={icon.label} size={iconSize} tileBg={c.label} tileText={c.fill} />
+                  <Text style={[s.label, { color: pressed ? c.tabText : c.label }, isTablet && s.labelTablet]}
+                    numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    {icon.label}
+                  </Text>
+                  {score !== undefined && (
+                    <Text style={[s.score, { color: pressed ? c.tabText : c.label }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      {Math.round(score * 100)}%
+                    </Text>
+                  )}
+                </>
+              )}
+            </Pressable>
+          );
+        })}
         {predictLoading && (
-          <View style={[s.chip, { backgroundColor: "#F1F5F9" }]}>
-            <Text style={s.emoji}>⏳</Text>
-            <Text style={s.label}>...</Text>
+          <View style={[s.chip, { borderColor: ui.suggestBorder }]} accessibilityLabel="Loading suggestions">
+            <IconImage emoji="⏳" label="…" size={iconSize} />
           </View>
         )}
       </ScrollView>
@@ -58,30 +79,26 @@ const SmartSuggestions: React.FC<SmartSuggestionsProps> = ({ predictions, predic
 
 const s = StyleSheet.create({
   wrap: {
-    marginHorizontal: 16, marginTop: 4, marginBottom: 6,
-    borderRadius: Radius.lg, borderWidth: 1.5,
-    padding: 10, ...Shadow.sm,
+    marginHorizontal: 12, marginTop: 4, marginBottom: 2,
+    borderRadius: Radius.lg, borderWidth: 2,
+    paddingHorizontal: 8, paddingVertical: 6,
   },
-  header: {
-    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    marginBottom: 8, paddingHorizontal: 2,
-  },
-  title: { fontSize: FontSize.sm, fontWeight: "800", color: "#1AADDC" },
+  header: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6, paddingHorizontal: 2 },
+  title:  { flex: 1, fontSize: FontSize.sm, fontWeight: "800" },
   badge: {
-    fontSize: 10, fontWeight: "900", color: "#fff",
-    backgroundColor: "#1AADDC", paddingHorizontal: 8, paddingVertical: 3,
+    fontSize: 11, fontWeight: "900",
+    paddingHorizontal: 8, paddingVertical: 2,
     borderRadius: Radius.full, overflow: "hidden", letterSpacing: 0.5,
   },
-  row:   { flexDirection: "row", gap: 8, alignItems: "center" },
+  row:  { flexDirection: "row", gap: 8, alignItems: "stretch" },
   chip: {
-    flexDirection: "row", alignItems: "center", gap: 8,
-    paddingHorizontal: 14, paddingVertical: 10,
-    borderRadius: Radius.full, borderWidth: 1.5, borderColor: "rgba(0,0,0,0.06)",
-    minHeight: 44,
+    flexDirection: "row", alignItems: "center", gap: 6,
+    paddingHorizontal: 10, paddingVertical: 4, minHeight: TOUCH_MIN,
+    borderRadius: Radius.md, borderWidth: 2,
   },
-  emoji: { fontSize: 22 },
-  label: { fontSize: FontSize.sm, fontWeight: "700", color: C.text },
-  score: { fontSize: 11, fontWeight: "800", color: "#1AADDC" },
+  label:       { fontSize: FontSize.base, fontWeight: "800" },
+  labelTablet: { fontSize: FontSize.md },
+  score:       { fontSize: FontSize.xs, fontWeight: "800" },
 });
 
 export default SmartSuggestions;

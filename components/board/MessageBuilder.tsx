@@ -1,8 +1,10 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import * as Haptics from "expo-haptics";
-import { Colors as C, FontSize, Radius, Shadow } from "../../constants/tokens";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import IconImage from "./IconImage";
+import { FontSize, MAX_FONT_SCALE, Radius, Shadow } from "../../constants/tokens";
 import { useTheme } from "../../contexts/ThemeContext";
+import { useLayout } from "../../hooks/useLayout";
+import { useBoardColors } from "../../utils/boardColors";
 import type { AACIcon } from "../../constants/types";
 
 interface MessageBuilderProps {
@@ -10,33 +12,55 @@ interface MessageBuilderProps {
   onRemove: (idx: number) => void;
 }
 
+/** The message being built: large picture chips (tap to remove) and the sentence. */
 const MessageBuilder: React.FC<MessageBuilderProps> = ({ selected, onRemove }) => {
   const { colors } = useTheme();
+  const { ui, forIcon } = useBoardColors();
+  const { isTablet } = useLayout();
+  const iconSize = isTablet ? 56 : 44;
   const messageText = selected.map(i => i.label).join(" ");
 
   return (
-    <View style={[s.container, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={[s.container, { backgroundColor: colors.surface, borderColor: ui.chipBorder }]}>
       {selected.length === 0 ? (
         <View style={s.empty}>
-          <Text style={s.emptyEmoji}>👆</Text>
-          <Text style={[s.emptyText, { color: colors.text3 }]}>Tap icons to build your message</Text>
+          <IconImage emoji="👆" label="Tap" size={28} />
+          <Text style={[s.emptyText, { color: ui.hint }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            Tap pictures to build your message
+          </Text>
         </View>
       ) : (
         <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipRow}>
-            {selected.map((icon, i) => (
-              <TouchableOpacity
-                key={i}
-                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onRemove(i); }}
-                style={s.chip}
-                activeOpacity={0.7}
-              >
-                <Text style={s.chipEmoji}>{icon.emoji}</Text>
-                <Text style={s.chipLabel}>{icon.label}</Text>
-              </TouchableOpacity>
-            ))}
+            {selected.map((icon, i) => {
+              const c = forIcon(icon);
+              return (
+                <Pressable
+                  key={`${icon.id}-${i}`}
+                  onPress={() => onRemove(i)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${icon.label}`}
+                  style={({ pressed }) => [
+                    s.chip,
+                    { backgroundColor: pressed ? c.border : c.fill, borderColor: c.border, minWidth: iconSize + 28 },
+                  ]}
+                >
+                  <IconImage iconId={icon.id} label={icon.label} size={iconSize} tileBg={c.label} tileText={c.fill} />
+                  <Text style={[s.chipLabel, { color: c.label }, isTablet && s.chipLabelTablet]}
+                    numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    {icon.label}
+                  </Text>
+                  <View style={[s.remove, { backgroundColor: ui.chipRemoveBg }]} accessible={false}>
+                    <Text style={[s.removeText, { color: ui.chipRemoveText }]} maxFontSizeMultiplier={1}>×</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
           </ScrollView>
-          <Text style={[s.preview, { color: colors.text2 }]} numberOfLines={1}>"{messageText}"</Text>
+          <Text style={[s.preview, { color: colors.text }, isTablet && s.previewTablet]}
+            numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {messageText}
+          </Text>
         </>
       )}
     </View>
@@ -45,27 +69,29 @@ const MessageBuilder: React.FC<MessageBuilderProps> = ({ selected, onRemove }) =
 
 const s = StyleSheet.create({
   container: {
-    marginHorizontal: 16, marginVertical: 10,
-    minHeight: 88,
+    marginHorizontal: 12, marginTop: 8, marginBottom: 4,
+    minHeight: 72,
     borderRadius: Radius.lg, borderWidth: 2,
-    padding: 12, justifyContent: "center", ...Shadow.sm,
+    paddingHorizontal: 10, paddingVertical: 8, justifyContent: "center", ...Shadow.sm,
   },
-  empty:      { alignItems: "center", gap: 4 },
-  emptyEmoji: { fontSize: 26 },
-  emptyText:  { fontSize: FontSize.sm, color: C.text3, fontWeight: "500" },
-  chipRow:    { flexDirection: "row", gap: 8, alignItems: "center" },
+  empty:     { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
+  emptyText: { fontSize: FontSize.base, fontWeight: "600" },
+  chipRow:   { flexDirection: "row", gap: 8, alignItems: "stretch", paddingTop: 6, paddingRight: 6 },
   chip: {
-    backgroundColor: C.purpleLight, borderRadius: Radius.md,
-    paddingHorizontal: 12, paddingVertical: 8,
-    alignItems: "center", gap: 4,
-    borderWidth: 1.5, borderColor: C.purpleMid, minWidth: 56,
+    borderRadius: Radius.md, borderWidth: 2,
+    paddingHorizontal: 8, paddingTop: 6, paddingBottom: 4,
+    alignItems: "center", gap: 2,
   },
-  chipEmoji: { fontSize: 22 },
-  chipLabel: { fontSize: FontSize.xs, color: C.purple, fontWeight: "700" },
-  preview: {
-    marginTop: 6, fontSize: FontSize.sm,
-    fontWeight: "600", fontStyle: "italic",
+  chipLabel:       { fontSize: FontSize.sm, fontWeight: "800" },
+  chipLabelTablet: { fontSize: FontSize.base },
+  remove: {
+    position: "absolute", top: -6, right: -6,
+    width: 22, height: 22, borderRadius: 11,
+    alignItems: "center", justifyContent: "center",
   },
+  removeText:    { fontSize: 16, fontWeight: "900", lineHeight: 18 },
+  preview:       { marginTop: 6, fontSize: FontSize.md, fontWeight: "700" },
+  previewTablet: { fontSize: FontSize.lg },
 });
 
 export default MessageBuilder;

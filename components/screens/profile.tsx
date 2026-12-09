@@ -10,6 +10,7 @@ import { Colors as C, FontSize, Radius, Shadow, Spacing } from '../../constants/
 import ProfileHero from '../profile/ProfileHero';
 import InfoRow from '../profile/InfoRow';
 import ThemeToggleRow from '../profile/ThemeToggleRow';
+import LargeBoardRow from '../profile/LargeBoardRow';
 import SignOutConfirm from '../profile/SignOutConfirm';
 
 const ACCENT = "#1AADDC";
@@ -78,6 +79,7 @@ export default function ProfileUI() {
 
         <View style={s.section}>
           <ThemeToggleRow isDark={isDark} onToggle={toggleTheme} />
+          <LargeBoardRow />
 
           <TouchableOpacity
             style={s.editBtn}

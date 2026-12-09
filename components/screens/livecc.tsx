@@ -8,9 +8,14 @@ import Animated, {
 } from "react-native-reanimated";
 import { useLiveCC } from "../../contexts/LiveCCContext";
 import { ScreenHeader } from "../ui/ScreenHeader";
-import { FontSize, Radius, Spacing } from "../../constants/tokens";
+import { FontSize, MAX_FONT_SCALE, Radius, Spacing } from "../../constants/tokens";
+import { useBoardColors } from "../../utils/boardColors";
+import IconImage from "../board/IconImage";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useLayout } from "../../hooks/useLayout";
+
+/** Captions may grow more with the system font size than board text: they wrap freely. */
+const CAPTION_FONT_SCALE = 1.5;
 
 interface LiveCCProps {
   setActive?: (tab: string) => void;
@@ -22,6 +27,7 @@ const LiveCC: React.FC<LiveCCProps> = ({ setActive, sessionCode }) => {
   // ACK broadcasts are internal signals for the board — hide them from the transcript.
   const lines = rawLines.filter(l => !l.text.includes("[ACK]"));
   const { colors }      = useTheme();
+  const { ui }          = useBoardColors();
   const { isTablet, isLandscape } = useLayout();
   const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
 
@@ -96,38 +102,45 @@ const LiveCC: React.FC<LiveCCProps> = ({ setActive, sessionCode }) => {
               const c = cfg[line.eventKind ?? "start"];
               return (
                 <Animated.View key={line.id} entering={isLatest ? FadeInUp.duration(280).springify() : undefined}
-                  style={[s.eventLine, { backgroundColor: c.bg }]}>
-                  <Text style={{ fontSize: 13 }}>{c.icon}</Text>
-                  <Text style={[s.eventText, { color: c.color }]}>{line.text}</Text>
-                  <Text style={[s.eventTime, { color: colors.text3 }]}>{line.time}</Text>
+                  style={[s.eventLine, { backgroundColor: ui.ccEventBg }]}>
+                  <Text style={{ fontSize: 14 }} accessible={false}>{c.icon}</Text>
+                  <Text style={[s.eventText, { color: ui.ccEvent }]} maxFontSizeMultiplier={CAPTION_FONT_SCALE}>{line.text}</Text>
+                  <Text style={[s.eventTime, { color: ui.ccEvent }]} maxFontSizeMultiplier={CAPTION_FONT_SCALE}>{line.time}</Text>
                 </Animated.View>
               );
             }
 
+            // Teacher lines are plain captions; the student's AAC messages sit in a
+            // green bubble with an "AAC" tag, so the two are never confused.
+            const textSize = isTablet ? (isLatest ? 34 : 28) : (isLatest ? 28 : 24);
             return (
               <Animated.View
                 key={line.id}
                 entering={isLatest ? FadeInUp.duration(280).springify() : undefined}
-                style={s.ccRow}
+                style={isStudent
+                  ? [s.ccRow, s.ccStudent, { backgroundColor: ui.ccStudentBubble, borderColor: ui.ccStudentBorder }]
+                  : s.ccRow}
+                accessibilityLiveRegion={isLatest ? "polite" : "none"}
               >
-                {isLatest && (
-                  <View style={[s.activeBar, isStudent && s.activeBarStudent]} />
+                {isLatest && !isStudent && (
+                  <View style={[s.activeBar, { backgroundColor: ui.ccTeacherName }]} />
                 )}
-                <Text style={s.ccLine}>
-                  <Text style={[s.speakerLabel, isStudent ? s.speakerStudent : s.speakerTeacher]}>
-                    {line.name}:{" "}
-                  </Text>
-                  <Text style={[
+                <Text
+                  style={[s.speakerLabel, { color: isStudent ? ui.ccStudentName : ui.ccTeacherName }, isTablet && s.speakerLabelTablet]}
+                  maxFontSizeMultiplier={CAPTION_FONT_SCALE}
+                >
+                  {isStudent ? `${line.name} (AAC)` : line.name}
+                </Text>
+                <Text
+                  style={[
                     s.ccText,
-                    { color: colors.text2 },
+                    { color: isLatest ? ui.ccLatest : ui.ccOld, fontSize: textSize, lineHeight: Math.round(textSize * 1.3) },
                     isLatest && s.ccTextLatest,
-                    isLatest && { color: colors.text },
-                    isTablet && { fontSize: 28, lineHeight: 40 },
-                    isLatest && isTablet && { fontSize: 34, lineHeight: 46 },
-                  ]}>
-                    {line.text}
-                    {line.failed ? "  ⚠️" : ""}
-                  </Text>
+                  ]}
+                  maxFontSizeMultiplier={CAPTION_FONT_SCALE}
+                >
+                  {line.text}
+                  {line.failed ? "  ⚠️ not sent" : ""}
                 </Text>
               </Animated.View>
             );
@@ -141,7 +154,8 @@ const LiveCC: React.FC<LiveCCProps> = ({ setActive, sessionCode }) => {
     <View style={[s.bottomArea, { backgroundColor: colors.surface, borderTopColor: colors.border }, isTablet && isLandscape && s.sidePanel]}>
       <View style={s.statusRow}>
         <Animated.View style={[s.liveOrb, !connected && s.liveOrbOff, dotStyle]} />
-        <Text style={[s.statusText, { color: colors.text3 }, isTablet && { fontSize: FontSize.sm }]}>
+        <Text style={[s.statusText, { color: ui.ccStatus }, isTablet && { fontSize: FontSize.base }]}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {connected ? `Live · ${teacherName}  ·  Code: ${sessionCode}` : "Connecting to class…"}
         </Text>
       </View>
@@ -150,9 +164,11 @@ const LiveCC: React.FC<LiveCCProps> = ({ setActive, sessionCode }) => {
         style={[s.aacBtn, { backgroundColor: colors.tealLight, borderColor: colors.border }]}
         onPress={() => setActive?.("board")}
         activeOpacity={0.82}
+        accessibilityRole="button"
+        accessibilityLabel="Open AAC Board"
       >
         <View style={s.aacBtnIconWrap}>
-          <Text style={{ fontSize: isTablet ? 32 : 26 }}>🗣️</Text>
+          <IconImage emoji="🗣️" label="AAC" size={isTablet ? 36 : 30} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={[s.aacBtnTitle, { color: colors.text }, isTablet && { fontSize: FontSize.lg }]}>Open AAC Board</Text>
@@ -186,7 +202,6 @@ const LiveCC: React.FC<LiveCCProps> = ({ setActive, sessionCode }) => {
 };
 
 const TEAL   = "#1AADDC";
-const PURPLE = "#534AB7";
 
 const s = StyleSheet.create({
   safe: { flex: 1 },
@@ -208,18 +223,16 @@ const s = StyleSheet.create({
   emptyText:  { fontSize: FontSize.base, color: "#6B7280", fontStyle: "italic", textAlign: "center", lineHeight: 24 },
 
   eventLine: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 7, marginHorizontal: 2 },
-  eventText: { flex: 1, fontSize: 13, fontWeight: "500", fontStyle: "italic" },
-  eventTime: { fontSize: 11, color: "#6B7280" },
+  eventText: { flex: 1, fontSize: FontSize.sm, fontWeight: "600", fontStyle: "italic" },
+  eventTime: { fontSize: FontSize.xs, fontWeight: "600" },
 
-  ccRow:           { flexDirection: "row", alignItems: "flex-start", paddingLeft: 14 },
-  activeBar:       { width: 3, height: "100%", backgroundColor: TEAL, position: "absolute", left: 0, borderRadius: 2 },
-  activeBarStudent:{ backgroundColor: "#4ADE80" },
-  ccLine:          { flexShrink: 1 },
-  speakerLabel:    { fontSize: 14, fontWeight: "800" },
-  speakerTeacher:  { color: TEAL },
-  speakerStudent:  { color: "#4ADE80" },
-  ccText:          { fontSize: 24, color: "#D1D5DB", lineHeight: 32, fontWeight: "500" },
-  ccTextLatest:    { color: "#FFFFFF", fontWeight: "700", fontSize: 28, lineHeight: 38 },
+  ccRow:           { paddingLeft: 14, gap: 2 },
+  ccStudent:       { alignSelf: "flex-end", maxWidth: "92%", borderWidth: 2, borderRadius: Radius.lg, paddingHorizontal: 14, paddingVertical: 8 },
+  activeBar:          { width: 4, top: 0, bottom: 0, position: "absolute", left: 0, borderRadius: 2 },
+  speakerLabel:       { fontSize: FontSize.base, fontWeight: "800" },
+  speakerLabelTablet: { fontSize: FontSize.md },
+  ccText:             { fontWeight: "500" },
+  ccTextLatest:       { fontWeight: "700" },
 
   // Bottom area
   bottomArea: {
@@ -231,7 +244,7 @@ const s = StyleSheet.create({
   statusRow:  { flexDirection: "row", alignItems: "center", gap: 8 },
   liveOrb:    { width: 8, height: 8, borderRadius: 999, backgroundColor: TEAL },
   liveOrbOff: { backgroundColor: "#4B5563" },
-  statusText: { fontSize: FontSize.xs, color: "#6B7280", fontWeight: "600", letterSpacing: 0.3 },
+  statusText: { fontSize: FontSize.sm, fontWeight: "600", letterSpacing: 0.2 },
 
   aacBtn: {
     flexDirection: "row", alignItems: "center", gap: 14,

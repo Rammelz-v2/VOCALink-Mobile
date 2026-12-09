@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  StyleSheet, Text, TouchableOpacity, View,
+  Pressable, ScrollView, StyleSheet, Text, View,
 } from "react-native";
-import { GestureDetector, Gesture, ScrollView } from "react-native-gesture-handler";
+import { GestureDetector, Gesture, FlatList } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withTiming,
   withSpring,
@@ -19,13 +20,15 @@ import { useLiveCC } from "../../contexts/LiveCCContext";
 import { AAC_ICONS } from "../../constants/mockdata";
 import { API_BASE_URL } from "../../constants/api";
 import { useAuth } from "../../contexts/AuthContext";
-import { Colors as C, FontSize, Radius, Shadow, Spacing } from "../../constants/tokens";
+import { Colors as C, FontSize, MAX_FONT_SCALE, Radius, TOUCH_MIN } from "../../constants/tokens";
 import { useTheme } from "../../contexts/ThemeContext";
 import type { AACCategory, AACIcon } from "../../constants/types";
 import { ScreenHeader } from "../ui/ScreenHeader";
-import { useLayout } from "../../hooks/useLayout";
+import { useBoardLayout } from "../../hooks/useBoardLayout";
+import { useBoardColors } from "../../utils/boardColors";
 import { MaterialIcons } from "@expo/vector-icons";
 import AACCell from "../board/AACCell";
+import IconImage from "../board/IconImage";
 import MessageBuilder from "../board/MessageBuilder";
 import SmartSuggestions, { Prediction } from "../board/SmartSuggestions";
 import CategoryTabs, { CATEGORIES } from "../board/CategoryTabs";
@@ -37,10 +40,9 @@ import {
   REQUESTS_ICON_IDS,
   EMERGENCY_ICON_IDS,
 } from "../../constants/aacData";
-import { chunk, parsePredictions } from "../../utils/aacUtils";
+import { parsePredictions } from "../../utils/aacUtils";
 import { predictNextIcons } from "../../utils/lstmPredict";
 
-const GAP = 12;
 const PREDICT_TOP_K = 5;
 
 interface AACBoardProps {
@@ -52,12 +54,12 @@ const AACBoard: React.FC<AACBoardProps> = ({ onSendToTeacher, sessionCode }) => 
   const { token, user }  = useAuth();
   const { colors }       = useTheme();
   const { lines }        = useLiveCC();
-  const { sw: SW, aacCols: COLS, hPad: PAD, isTablet, isLandscape } = useLayout();
-  const CELL     = Math.floor((SW - PAD * 2 - GAP * (COLS - 1)) / COLS);
-  const EMOJI_SZ = Math.floor(CELL * (isTablet ? 0.38 : 0.44));
+  const L = useBoardLayout();
+  const { ui, forIcon } = useBoardColors();
+  const reduceMotion = useReducedMotion();
   const [category, setCategory] = useState<AACCategory>("all");
   const categoryRef   = useRef<AACCategory>("all");
-  const catScrollRef  = useRef<ScrollView>(null);
+  const catScrollRef  = useRef<React.ElementRef<typeof ScrollView>>(null);
 
   useEffect(() => {
     const idx = CATEGORIES.findIndex(c => c.id === category);
@@ -102,9 +104,10 @@ const AACBoard: React.FC<AACBoardProps> = ({ onSendToTeacher, sessionCode }) => 
       }),
   []);
 
+  // With the system "reduce motion" setting on, the grid doesn't follow the finger.
   const gridAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: dragX.value }],
-  }));
+    transform: [{ translateX: reduceMotion ? 0 : dragX.value }],
+  }), [reduceMotion]);
 
   const [selected, setSelected] = useState<AACIcon[]>([]);
   const [speaking, setSpeaking] = useState(false);
@@ -175,17 +178,18 @@ const AACBoard: React.FC<AACBoardProps> = ({ onSendToTeacher, sessionCode }) => 
     }
   }, [lines, pendingRequest]);
 
-  // Pre-compute rows for every category once — switching becomes a style-only change.
-  const allRows = useMemo(() => {
+  // Icons of each tab, computed once. Only the active tab is rendered, in a
+  // virtualized FlatList, so off-screen cells aren't mounted.
+  const iconsByCategory = useMemo(() => {
     const filter = (cat: AACCategory): AACIcon[] =>
       cat === "all"      ? AAC_ICONS.filter(i => !REQUESTS_ICON_IDS.has(i.id) && !EMERGENCY_ICON_IDS.has(i.id)) :
       cat === "requests" ? AAC_ICONS.filter(i => REQUESTS_ICON_IDS.has(i.id)) :
       cat === "emergency"? AAC_ICONS.filter(i => EMERGENCY_ICON_IDS.has(i.id)) :
                            AAC_ICONS.filter(i => i.category === cat);
-    const result: Record<string, AACIcon[][]> = {};
-    CATEGORIES.forEach(cat => { result[cat.id] = chunk(filter(cat.id as AACCategory), COLS); });
+    const result: Record<string, AACIcon[]> = {};
+    CATEGORIES.forEach(cat => { result[cat.id] = filter(cat.id as AACCategory); });
     return result;
-  }, [COLS]);
+  }, []);
   const requestIcons   = useMemo(() => AAC_ICONS.filter(i => REQUESTS_ICON_IDS.has(i.id)),  []);
   const emergencyIcons = useMemo(() => AAC_ICONS.filter(i => EMERGENCY_ICON_IDS.has(i.id)), []);
 
@@ -214,9 +218,21 @@ const AACBoard: React.FC<AACBoardProps> = ({ onSendToTeacher, sessionCode }) => 
       return;
     }
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelected(prev => [...prev, icon]);
   }, [user, token, sessionCode]);
+
+  const renderCell = useCallback(({ item }: { item: AACIcon }) => (
+    <AACCell
+      icon={item}
+      onPress={handleIconPress}
+      size={L.cell}
+      iconSize={L.iconSize}
+      labelSize={L.labelSize}
+      labelLineHeight={L.labelLineHeight}
+      colors={forIcon(item)}
+    />
+  ), [handleIconPress, L.cell, L.iconSize, L.labelSize, L.labelLineHeight, forIcon]);
 
   const handleSpeak = () => {
     if (!selected.length) return;
@@ -273,12 +289,15 @@ const AACBoard: React.FC<AACBoardProps> = ({ onSendToTeacher, sessionCode }) => 
         title="AAC Board"
         subtitle="🔴 Session Live — teacher is watching"
         right={selected.length > 0 ? (
-          <TouchableOpacity
+          <Pressable
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); setSelected([]); }}
-            style={s.clearBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Clear the message"
+            style={({ pressed }) => [s.clearBtn, { backgroundColor: ui.clearBg, borderColor: ui.clearBorder }, pressed && { opacity: 0.8 }]}
           >
-            <Text style={s.clearBtnText}>✕ Clear</Text>
-          </TouchableOpacity>
+            <MaterialIcons name="close" size={20} color={ui.clearText} />
+            <Text style={[s.clearBtnText, { color: ui.clearText }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Clear</Text>
+          </Pressable>
         ) : undefined}
       />
 
@@ -311,68 +330,55 @@ const AACBoard: React.FC<AACBoardProps> = ({ onSendToTeacher, sessionCode }) => 
       <CategoryTabs
         category={category}
         setCategory={setCategory}
-        isTablet={isTablet}
-        hPad={PAD}
+        isTablet={L.isTablet}
+        hPad={L.pad}
         catScrollRef={catScrollRef}
       />
 
       <GestureDetector gesture={swipeGesture}>
-        {/* All categories are pre-rendered and kept mounted.
-            Inactive pages collapse to height:0 so switching is a style-only change — no remount lag. */}
         <Animated.View style={[s.gridOuter, gridAnimStyle]}>
-          {CATEGORIES.map(cat => (
-            <View
-              key={cat.id}
-              style={cat.id === category ? s.pageActive : s.pageHidden}
-              pointerEvents={cat.id === category ? "auto" : "none"}
-            >
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={[s.grid, { padding: PAD, paddingBottom: 20 }]}
-                style={{ flex: 1 }}
-              >
-                {(allRows[cat.id] ?? []).map((row, ri) => (
-                  <View key={ri} style={s.row}>
-                    {row.map(icon => (
-                      <AACCell
-                        key={icon.id}
-                        icon={icon}
-                        onPress={handleIconPress}
-                        size={CELL}
-                        emojiSize={EMOJI_SZ}
-                      />
-                    ))}
-                    {row.length < COLS && Array.from({ length: COLS - row.length }).map((_, i) => (
-                      <View key={i} style={{ width: CELL }} />
-                    ))}
-                  </View>
-                ))}
-              </ScrollView>
-            </View>
-          ))}
+          <FlatList
+            key={`${category}-${L.cols}`}
+            data={iconsByCategory[category] ?? []}
+            renderItem={renderCell}
+            keyExtractor={(icon) => icon.id}
+            numColumns={L.cols}
+            columnWrapperStyle={{ gap: L.gap }}
+            contentContainerStyle={{ padding: L.pad, paddingBottom: 20, gap: L.gap }}
+            showsVerticalScrollIndicator={false}
+            initialNumToRender={L.cols * 4}
+            maxToRenderPerBatch={L.cols * 3}
+            windowSize={5}
+            removeClippedSubviews
+          />
         </Animated.View>
       </GestureDetector>
 
-      {/* Request / Emergency quick-access bar */}
-      <View style={s.requestBar}>
-        <TouchableOpacity
-          style={[s.sheetBtn, s.requestSheetBtn]}
-          onPress={() => { setSheetType("requests"); setSheetOpen(true); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }}
+      {/* Request / Emergency quick-access bar. Emergency is solid red and sits on its own,
+          so it can't be mistaken for an ordinary request. */}
+      <View style={[s.requestBar, { paddingHorizontal: L.pad }]}>
+        <Pressable
+          style={({ pressed }) => [s.sheetBtn, { backgroundColor: ui.requestBg, borderColor: ui.requestBorder }, pressed && s.sheetBtnPressed]}
+          onPress={() => { setSheetType("requests"); setSheetOpen(true); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
           disabled={!sessionCode}
-          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="Need something? Ask your teacher"
         >
-          <Text style={s.sheetBtnEmoji}>✋</Text>
-          <Text style={[s.sheetBtnLabel, { color: "#92400E" }]}>Need Something?</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[s.sheetBtn, s.emergencySheetBtn]}
+          <IconImage emoji="✋" label="" size={24} />
+          <Text style={[s.sheetBtnLabel, { color: ui.requestText }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Need Something?</Text>
+        </Pressable>
+        <View style={[s.emergencyDivider, { backgroundColor: ui.emergencyBg }]} />
+        <Pressable
+          style={({ pressed }) => [s.sheetBtn, s.emergencyBtn, { backgroundColor: ui.emergencyBg, borderColor: ui.emergencyBorder }, pressed && s.sheetBtnPressed]}
           onPress={() => { setSheetType("emergency"); setSheetOpen(true); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); }}
           disabled={!sessionCode}
-          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="Emergency"
+          accessibilityHint="Opens emergency alerts for your teacher"
         >
-          <MaterialIcons name="warning" size={22} color="#991B1B" />
-          <Text style={[s.sheetBtnLabel, { color: "#991B1B" }]}>Emergency</Text>
-        </TouchableOpacity>
+          <MaterialIcons name="warning" size={24} color={ui.emergencyText} />
+          <Text style={[s.sheetBtnLabel, { color: ui.emergencyText }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>Emergency</Text>
+        </Pressable>
       </View>
 
       <ActionBar
@@ -413,10 +419,11 @@ const s = StyleSheet.create({
   },
 
   clearBtn: {
-    backgroundColor: C.redLight, paddingHorizontal: 14, paddingVertical: 8,
-    borderRadius: Radius.full, borderWidth: 1, borderColor: "#FCA5A5",
+    flexDirection: "row", alignItems: "center", gap: 4,
+    paddingHorizontal: 14, minHeight: TOUCH_MIN,
+    borderRadius: Radius.full, borderWidth: 2,
   },
-  clearBtnText: { fontSize: FontSize.sm, color: C.redDark, fontWeight: "700" },
+  clearBtnText: { fontSize: FontSize.base, fontWeight: "800" },
 
   requestToast: {
     marginHorizontal: 16, marginTop: 10, padding: 12, borderRadius: Radius.md,
@@ -433,23 +440,19 @@ const s = StyleSheet.create({
   ackToastText: { fontSize: FontSize.sm, fontWeight: "700", color: "#15803D" },
 
   requestBar: {
-    flexDirection: "row", gap: 10,
-    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 2,
+    flexDirection: "row", alignItems: "center", gap: 10,
+    paddingTop: 8, paddingBottom: 2,
   },
   sheetBtn: {
     flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
-    gap: 8, paddingVertical: 13, borderRadius: Radius.lg, borderWidth: 1.5,
+    gap: 8, minHeight: TOUCH_MIN + 4, borderRadius: Radius.lg, borderWidth: 2,
   },
-  requestSheetBtn:   { backgroundColor: "#FFFBEB", borderColor: "#FCD34D" },
-  emergencySheetBtn: { backgroundColor: "#FEF2F2", borderColor: "#FCA5A5" },
-  sheetBtnEmoji: { fontSize: 20 },
-  sheetBtnLabel: { fontSize: FontSize.sm, fontWeight: "700" },
+  emergencyBtn:     { flex: 0.8 },
+  emergencyDivider: { width: 3, alignSelf: "stretch", borderRadius: 2, marginVertical: 4 },
+  sheetBtnPressed:  { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  sheetBtnLabel:    { fontSize: FontSize.base, fontWeight: "800" },
 
-  gridOuter:  { flex: 1, overflow: 'hidden' },
-  pageActive: { flex: 1 },
-  pageHidden: { height: 0, overflow: 'hidden' },
-  grid: { padding: 16, paddingBottom: 20 },
-  row: { flexDirection: "row", gap: 14, marginBottom: 14 },
+  gridOuter: { flex: 1, overflow: "hidden" },
 });
 
 export default AACBoard;
