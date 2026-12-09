@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../constants/api';
 const TOKEN_KEY        = 'auth_token';
 const SESSION_CODE_KEY = 'session_code';
 const DEVICE_ID_KEY    = 'device_id';
+const DISPLAY_NAME_KEY = 'anon_display_name';
 
 async function getOrCreateDeviceId(): Promise<string> {
   let id = await storage.getItem(DEVICE_ID_KEY);
@@ -59,14 +60,51 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Global 401 interceptor — if the backend rejects our token at any point
-  // (e.g. Render.com redeployed and wiped its SQLite DB), clear credentials
-  // immediately so the routing effect sends the student back to /join.
+  // Global 401 interceptor — if the backend rejects our token (e.g. Render.com
+  // redeployed and wiped its SQLite DB), try to silently rejoin the anonymous
+  // session so the student never notices the blip. Only fall back to /join if
+  // the session itself no longer exists or we have no credentials to rejoin with.
   useEffect(() => {
+    let isRejoining = false;
+
     const id = axios.interceptors.response.use(
       (res) => res,
       async (err) => {
-        if (err?.response?.status === 401) {
+        const originalConfig = err.config as any;
+        // Skip if already retried or currently in a rejoin (prevents infinite loops)
+        if (err?.response?.status === 401 && !isRejoining && !originalConfig?._retried) {
+          const storedCode   = await storage.getItem(SESSION_CODE_KEY);
+          const storedDevice = await storage.getItem(DEVICE_ID_KEY);
+          const storedName   = await storage.getItem(DISPLAY_NAME_KEY);
+
+          if (storedCode && storedDevice) {
+            isRejoining = true;
+            try {
+              const rejoinRes = await axios.post(
+                `${API_BASE_URL}/sessions/join-anonymous/`,
+                { code: storedCode, name: storedName || "Student", device_id: storedDevice },
+                { timeout: 15000 },
+              );
+              const { token: newToken, user_id, display_name: newName, session_code } = rejoinRes.data;
+              const resolvedName = newName || storedName || "Student";
+              await storage.setItem(TOKEN_KEY, newToken);
+              if (session_code) await storage.setItem(SESSION_CODE_KEY, session_code);
+              setToken(newToken);
+              setUser({ id: user_id, username: resolvedName, email: "", status: "STUDENT", first_name: resolvedName });
+              isRejoining = false;
+              // Replay the original request with the fresh token — the board send
+              // succeeds on the first tap without showing an error toast.
+              const retryConfig = { ...originalConfig, _retried: true };
+              retryConfig.headers = { ...retryConfig.headers, Authorization: `Bearer ${newToken}` };
+              return axios(retryConfig);
+            } catch {
+              isRejoining = false;
+              // Session gone or network error — fall through to full logout
+            }
+          }
+
+          // No session to rejoin, or rejoin failed: clear everything and let
+          // route guards redirect to /join.
           await storage.deleteItem(TOKEN_KEY);
           await storage.deleteItem(SESSION_CODE_KEY);
           setToken(null);
@@ -90,17 +128,46 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           if (res.data.status === "TEACHER") {
             await storage.deleteItem(TOKEN_KEY);
           } else {
-            setToken(stored);
+            // The interceptor may have swapped in a refreshed token during the request —
+            // read back from storage so we don't overwrite the new token with the old one.
+            const liveToken = (await storage.getItem(TOKEN_KEY)) ?? stored;
+            setToken(liveToken);
             setUser(res.data);
           }
         }
       } catch (error: any) {
         const status = error?.response?.status;
         if (status === 401) {
-          // Token is actually invalid — clear it
-          await storage.deleteItem(TOKEN_KEY);
-          setToken(null);
-          setUser(null);
+          // Token invalid (e.g. Render.com redeployed and wiped SQLite).
+          // Try to auto-rejoin the last anonymous session before giving up.
+          const storedCode   = await storage.getItem(SESSION_CODE_KEY);
+          const storedDevice = await storage.getItem(DEVICE_ID_KEY);
+          const storedName   = await storage.getItem(DISPLAY_NAME_KEY);
+          if (storedCode && storedDevice) {
+            try {
+              const rejoinRes = await axios.post(
+                `${API_BASE_URL}/sessions/join-anonymous/`,
+                { code: storedCode, name: storedName || "Student", device_id: storedDevice },
+                { timeout: 15000 },
+              );
+              const { token: newToken, user_id, display_name: newName, session_code } = rejoinRes.data;
+              const resolvedName = newName || storedName || "Student";
+              await storage.setItem(TOKEN_KEY, newToken);
+              if (session_code) await storage.setItem(SESSION_CODE_KEY, session_code);
+              setToken(newToken);
+              setUser({ id: user_id, username: resolvedName, email: "", status: "STUDENT", first_name: resolvedName });
+            } catch {
+              // Session gone — clear and let route guard send to /join
+              await storage.deleteItem(TOKEN_KEY);
+              await storage.deleteItem(SESSION_CODE_KEY);
+              setToken(null);
+              setUser(null);
+            }
+          } else {
+            await storage.deleteItem(TOKEN_KEY);
+            setToken(null);
+            setUser(null);
+          }
         }
         // Network error (Render sleeping, no internet) — keep the token,
         // the user stays logged in and the app will retry on next action
@@ -174,10 +241,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       { timeout: 90000 },
     );
     const { token: accessToken, user_id, display_name, session_code } = res.data;
+    const resolvedName = display_name || name.trim() || "Student";
     await storage.setItem(TOKEN_KEY, accessToken);
     await storage.setItem(SESSION_CODE_KEY, session_code);  // persist so board unlocks instantly
+    await storage.setItem(DISPLAY_NAME_KEY, resolvedName);  // persist for auto-rejoin
     setToken(accessToken);
-    setUser({ id: user_id, username: display_name || name.trim() || "Student", email: "", status: "STUDENT", first_name: display_name || name.trim() });
+    setUser({ id: user_id, username: resolvedName, email: "", status: "STUDENT", first_name: resolvedName });
   };
 
   return (
