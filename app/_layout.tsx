@@ -85,7 +85,6 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="join" />
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="edit-profile" />
     </Stack>
   );
 }
