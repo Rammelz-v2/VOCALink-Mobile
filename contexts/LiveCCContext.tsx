@@ -40,10 +40,22 @@ export const LiveCCProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [connected,    setConnected]    = useState(false);
   const [teacherName,  setTeacherName]  = useState("Teacher");
 
-  const studentName   = (user as any)?.full_name ?? (user as any)?.username ?? "You";
-  const lastTsRef     = useRef<string>("");
-  const joinedOnceRef = useRef(false);
-  const prevConnected = useRef(false);
+  const studentName = (user as any)?.full_name ?? (user as any)?.username ?? "You";
+
+  // Refs for values that pollCaptions needs to read without being re-created.
+  // Changing any of these does NOT restart the polling interval.
+  const tokenRef        = useRef(token);
+  const teacherNameRef  = useRef(teacherName);
+  const studentNameRef  = useRef(studentName);
+  const sessionCodeRef  = useRef(sessionCode);
+  const connectedRef    = useRef(false);
+  const lastTsRef       = useRef<string>("");
+  const joinedOnceRef   = useRef(false);
+
+  useEffect(() => { tokenRef.current       = token;       }, [token]);
+  useEffect(() => { teacherNameRef.current = teacherName; }, [teacherName]);
+  useEffect(() => { studentNameRef.current = studentName; }, [studentName]);
+  useEffect(() => { sessionCodeRef.current = sessionCode; }, [sessionCode]);
 
   // Reset when session ends or changes
   useEffect(() => {
@@ -53,16 +65,21 @@ export const LiveCCProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setTeacherName("Teacher");
       lastTsRef.current     = "";
       joinedOnceRef.current = false;
-      prevConnected.current = false;
+      connectedRef.current  = false;
     }
   }, [sessionCode]);
 
+  // Stable poll function — reads all volatile values through refs so it
+  // never needs to be recreated, which prevents the interval from restarting.
   const pollCaptions = useCallback(async () => {
-    if (!token || !sessionCode) return;
+    const currentToken = tokenRef.current;
+    const currentCode  = sessionCodeRef.current;
+    if (!currentToken || !currentCode) return;
+
     try {
       const res = await axios.get(
-        `${API_BASE_URL}/cc/messages/?since=${encodeURIComponent(lastTsRef.current)}&session_code=${sessionCode}`,
-        { headers: { Authorization: `Bearer ${token}` } },
+        `${API_BASE_URL}/cc/messages/?since=${encodeURIComponent(lastTsRef.current)}&session_code=${currentCode}`,
+        { headers: { Authorization: `Bearer ${currentToken}` } },
       );
       const msgs: any[] = res.data;
       if (msgs.length > 0) {
@@ -74,7 +91,7 @@ export const LiveCCProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 .toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
             : new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           speaker: m.speaker === "student" ? "student" : "teacher",
-          name:    m.sender_name ?? (m.speaker === "student" ? studentName : teacherName),
+          name:    m.sender_name ?? (m.speaker === "student" ? studentNameRef.current : teacherNameRef.current),
         }));
 
         const firstTeacher = formatted.find(f => f.speaker === "teacher" && f.name);
@@ -91,7 +108,11 @@ export const LiveCCProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         });
         lastTsRef.current = msgs[msgs.length - 1].sent_at;
       }
-      setConnected(true);
+
+      if (!connectedRef.current) {
+        connectedRef.current = true;
+        setConnected(true);
+      }
 
       if (!joinedOnceRef.current) {
         joinedOnceRef.current = true;
@@ -102,34 +123,29 @@ export const LiveCCProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ]);
       }
     } catch {
-      if (prevConnected.current) {
-        const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-        let endText = "Session has ended";
-        try {
-          const statusRes = await axios.get(
-            `${API_BASE_URL}/sessions/student?session_code=${encodeURIComponent(sessionCode)}`,
-            { headers: { Authorization: `Bearer ${token}` } },
-          );
-          if (statusRes.data?.ended_reason === "inactivity") {
-            endText = "Session ended due to inactivity";
-          }
-        } catch { /* backend unreachable — use generic message */ }
-        setLines(prev => [
-          ...prev,
-          { id: `event-end-${Date.now()}`, text: endText, speaker: "event", name: "System", time, eventKind: "end" },
-        ]);
+      // Only flip to disconnected if we were previously connected.
+      // Don't make extra API calls here — useSessionManager handles session status.
+      if (connectedRef.current) {
+        connectedRef.current = false;
+        setConnected(false);
       }
-      setConnected(false);
     }
-    prevConnected.current = connected;
-  }, [token, sessionCode, teacherName, studentName, connected]);
+  }, []); // ← no deps: all volatile values are read through refs
 
+  // Ref to always hold the latest pollCaptions so the interval stays stable
+  // even if the callback is ever replaced.
+  const pollCaptionsRef = useRef(pollCaptions);
+  useEffect(() => { pollCaptionsRef.current = pollCaptions; }, [pollCaptions]);
+
+  // Start/stop the polling interval when the session changes.
+  // Token changes are handled transparently via tokenRef — no restart needed.
   useEffect(() => {
-    if (!token || !sessionCode) return;
-    pollCaptions();
-    const iv = setInterval(pollCaptions, POLL_MS);
+    if (!sessionCode) return;
+    const tick = () => pollCaptionsRef.current();
+    tick();
+    const iv = setInterval(tick, POLL_MS);
     return () => clearInterval(iv);
-  }, [pollCaptions, token, sessionCode]);
+  }, [sessionCode]);
 
   const updateSessionCode = useCallback((code: string | null) => {
     setSessionCode(code);
