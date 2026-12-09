@@ -3,22 +3,19 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeInUp, SlideInRight } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInUp, SlideInRight } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import axios from "axios";
 import { useAuth } from "../contexts/AuthContext";
-import { useTheme } from "../contexts/ThemeContext";
-import { useAppSettings, SizeOption } from "../contexts/AppSettingsContext";
 import { API_BASE_URL } from "../constants/api";
+import SettingsPanel from "../components/ui/SettingsPanel";
 
 const TEAL  = "#1AADDC";
 const NAVY  = "#0F172A";
@@ -58,58 +55,9 @@ const cb = StyleSheet.create({
   cursor: { width: 2, height: 24, borderRadius: 1, backgroundColor: TEAL },
 });
 
-// ── Segmented control ─────────────────────────────────────────────────────────
-function Segments({
-  options, value, onChange,
-}: {
-  options: { value: string; label: string }[];
-  value: string;
-  onChange: (v: any) => void;
-}) {
-  return (
-    <View style={sg.row}>
-      {options.map(opt => (
-        <TouchableOpacity
-          key={opt.value}
-          style={[sg.seg, value === opt.value && sg.segOn]}
-          onPress={() => onChange(opt.value)}
-          activeOpacity={0.7}
-        >
-          <Text style={[sg.txt, value === opt.value && sg.txtOn]}>{opt.label}</Text>
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-}
-
-const sg = StyleSheet.create({
-  row: { flexDirection: "row", backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 10, padding: 3, gap: 3 },
-  seg: { flex: 1, paddingVertical: 9, borderRadius: 8, alignItems: "center" },
-  segOn: { backgroundColor: TEAL },
-  txt:   { fontSize: 13, fontWeight: "600", color: "rgba(255,255,255,0.45)" },
-  txtOn: { color: "#fff" },
-});
-
-// ── Setting row ───────────────────────────────────────────────────────────────
-function SettingRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <View style={sr.row}>
-      <Text style={sr.label}>{label}</Text>
-      {children}
-    </View>
-  );
-}
-
-const sr = StyleSheet.create({
-  row:   { marginBottom: 22 },
-  label: { fontSize: 13, fontWeight: "600", color: "rgba(255,255,255,0.5)", marginBottom: 10, letterSpacing: 0.3 },
-});
-
 // ── Main screen ───────────────────────────────────────────────────────────────
 export default function JoinScreen() {
-  const { joinAnonymous }                                   = useAuth();
-  const { isDark, toggleTheme }                             = useTheme();
-  const { textSize, iconSize, showText, setTextSize, setIconSize, setShowText } = useAppSettings();
+  const { joinAnonymous } = useAuth();
 
   const [step,        setStep]        = useState<Step>("home");
   const [code,        setCode]        = useState("");
@@ -174,11 +122,24 @@ export default function JoinScreen() {
 
   const goToCode = () => { setStep("code"); setError(null); };
 
-  const SIZE_OPTS = [
-    { value: "small",  label: "Small"  },
-    { value: "medium", label: "Medium" },
-    { value: "large",  label: "Large"  },
-  ];
+  // ── Settings: full-screen, nothing cramped ──────────────────────────────────
+  if (step === "settings") {
+    return (
+      <View style={s.root}>
+        <SafeAreaView style={s.safe}>
+          <View style={s.settingsPage}>
+            <TouchableOpacity onPress={() => setStep("home")} style={s.settingsBack}>
+              <MaterialIcons name="arrow-back" size={22} color="rgba(255,255,255,0.6)" />
+              <Text style={s.settingsBackText}>Back</Text>
+            </TouchableOpacity>
+            <Text style={s.settingsHeading}>Settings</Text>
+            <Text style={s.settingsSub}>Changes apply to the board instantly</Text>
+            <SettingsPanel />
+          </View>
+        </SafeAreaView>
+      </View>
+    );
+  }
 
   return (
     <View style={s.root}>
@@ -325,46 +286,6 @@ export default function JoinScreen() {
               </Animated.View>
             )}
 
-            {/* ── Settings ── */}
-            {step === "settings" && (
-              <Animated.View key="settings" entering={SlideInRight.duration(280)}>
-                <TouchableOpacity onPress={() => setStep("home")} style={s.back}>
-                  <Text style={s.backText}>← Back</Text>
-                </TouchableOpacity>
-                <Text style={s.heading}>Settings</Text>
-                <Text style={[s.sub, { marginBottom: 24 }]}>Customize your experience</Text>
-
-                <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 320 }}>
-                  <SettingRow label="TEXT SIZE">
-                    <Segments options={SIZE_OPTS} value={textSize} onChange={(v: SizeOption) => setTextSize(v)} />
-                  </SettingRow>
-
-                  <SettingRow label="ICON SIZE">
-                    <Segments options={SIZE_OPTS} value={iconSize} onChange={(v: SizeOption) => setIconSize(v)} />
-                  </SettingRow>
-
-                  <SettingRow label="SHOW TEXT LABELS">
-                    <View style={s.toggleRow}>
-                      <Text style={s.toggleDesc}>{showText ? "Labels visible on board tiles" : "Labels hidden on board tiles"}</Text>
-                      <Switch
-                        value={showText}
-                        onValueChange={setShowText}
-                        trackColor={{ false: "rgba(255,255,255,0.1)", true: TEAL }}
-                        thumbColor="#fff"
-                      />
-                    </View>
-                  </SettingRow>
-
-                  <SettingRow label="APPEARANCE">
-                    <Segments
-                      options={[{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }]}
-                      value={isDark ? "dark" : "light"}
-                      onChange={(v: string) => { if ((v === "dark") !== isDark) toggleTheme(); }}
-                    />
-                  </SettingRow>
-                </ScrollView>
-              </Animated.View>
-            )}
 
           </Animated.View>
         </KeyboardAvoidingView>
@@ -470,12 +391,20 @@ const s = StyleSheet.create({
   back:     { marginBottom: 14 },
   backText: { fontSize: 13, color: "rgba(255,255,255,0.45)", fontWeight: "600" },
 
-  // Settings
-  toggleRow: {
-    flexDirection: "row", alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10,
+  // Settings full-screen
+  settingsPage: {
+    flex: 1, paddingHorizontal: 24, paddingTop: 16,
   },
-  toggleDesc: { fontSize: 13, color: "rgba(255,255,255,0.55)", flex: 1 },
+  settingsBack: {
+    flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 20,
+  },
+  settingsBackText: {
+    fontSize: 15, fontWeight: "600", color: "rgba(255,255,255,0.6)",
+  },
+  settingsHeading: {
+    fontSize: 28, fontWeight: "800", color: "#fff", letterSpacing: -0.4, marginBottom: 4,
+  },
+  settingsSub: {
+    fontSize: 14, color: "rgba(255,255,255,0.4)", marginBottom: 28,
+  },
 });

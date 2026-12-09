@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View, SafeAreaView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -22,6 +22,7 @@ import AACBoard              from "../../components/screens/board";
 import LiveCC                from "../../components/screens/livecc";
 import BottomNav, { TabName } from "../../components/ui/BottomNav";
 import TeacherNotifBanner    from "../../components/ui/TeacherNotifBanner";
+import SettingsPanel         from "../../components/ui/SettingsPanel";
 import { Colors as C }       from "../../constants/tokens";
 
 const TEAL = "#1AADDC";
@@ -76,10 +77,12 @@ function LiveDot() {
 function SessionBar({
   sessionCode,
   onLeave,
+  onSettings,
   topInset,
 }: {
   sessionCode: string | null;
   onLeave: () => void;
+  onSettings: () => void;
   topInset: number;
 }) {
   return (
@@ -94,9 +97,14 @@ function SessionBar({
         ) : null}
       </View>
 
-      <TouchableOpacity style={ss.leaveBtn} onPress={onLeave} activeOpacity={0.8}>
-        <MaterialIcons name="call-end" size={20} color="#fff" />
-      </TouchableOpacity>
+      <View style={ss.barRight}>
+        <TouchableOpacity style={ss.gearBtn} onPress={onSettings} activeOpacity={0.8}>
+          <MaterialIcons name="settings" size={18} color="rgba(255,255,255,0.7)" />
+        </TouchableOpacity>
+        <TouchableOpacity style={ss.leaveBtn} onPress={onLeave} activeOpacity={0.8}>
+          <MaterialIcons name="call-end" size={20} color="#fff" />
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -108,10 +116,11 @@ export default function SessionApp() {
   const insets     = useSafeAreaInsets();
   const router     = useRouter();
 
-  const [active,       setActive]       = useState<TabName>("board");
-  const [confirmLeave, setConfirmLeave] = useState(false);
-  const [splashDone,   setSplashDone]   = useState(false);
-  const [boardMounted, setBoardMounted] = useState(false);
+  const [active,        setActive]       = useState<TabName>("board");
+  const [confirmLeave,  setConfirmLeave] = useState(false);
+  const [splashDone,    setSplashDone]   = useState(false);
+  const [boardMounted,  setBoardMounted] = useState(false);
+  const [showSettings,  setShowSettings] = useState(false);
 
   const { sessionCode, leaveSession, sessionLoading } = useSessionManager();
   const { notif, dismissNotif }                       = useTeacherNotif(lines);
@@ -156,7 +165,12 @@ export default function SessionApp() {
 
   return (
     <View style={ss.root}>
-      <SessionBar sessionCode={sessionCode} onLeave={handleLeave} topInset={insets.top} />
+      <SessionBar
+        sessionCode={sessionCode}
+        onLeave={handleLeave}
+        onSettings={() => setShowSettings(true)}
+        topInset={insets.top}
+      />
 
       <View style={ss.screen}>
         {boardMounted && (
@@ -187,6 +201,21 @@ export default function SessionApp() {
           onDismiss={dismissNotif}
           onOpenLiveCC={() => setActive("livecc")}
         />
+      )}
+
+      {showSettings && (
+        <View style={ss.overlay}>
+          <SafeAreaView style={ss.settingsSheet}>
+            <View style={ss.settingsHeader}>
+              <Text style={ss.settingsTitle}>Settings</Text>
+              <TouchableOpacity onPress={() => setShowSettings(false)} style={ss.settingsClose} activeOpacity={0.7}>
+                <MaterialIcons name="close" size={22} color="rgba(255,255,255,0.6)" />
+              </TouchableOpacity>
+            </View>
+            <Text style={ss.settingsSub}>Changes apply to the board instantly</Text>
+            <SettingsPanel />
+          </SafeAreaView>
+        </View>
       )}
 
       {confirmLeave && (
@@ -264,6 +293,16 @@ const ss = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
+  barRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  gearBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    alignItems: "center", justifyContent: "center",
+  },
   liveDot: {
     width: 8, height: 8, borderRadius: 4,
     backgroundColor: "#22C55E",
@@ -287,6 +326,30 @@ const ss = StyleSheet.create({
     shadowColor: "#EF4444",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.5, shadowRadius: 6, elevation: 4,
+  },
+
+  // ── Settings overlay ───────────────────────────────────────────────────────
+  settingsSheet: {
+    flex: 1,
+    backgroundColor: "#0F172A",
+    paddingHorizontal: 24,
+    paddingTop: 8,
+  },
+  settingsHeader: {
+    flexDirection: "row", alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4, paddingVertical: 8,
+  },
+  settingsTitle: {
+    fontSize: 24, fontWeight: "800", color: "#fff", letterSpacing: -0.4,
+  },
+  settingsClose: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    alignItems: "center", justifyContent: "center",
+  },
+  settingsSub: {
+    fontSize: 13, color: "rgba(255,255,255,0.4)", marginBottom: 28,
   },
 
   // ── Confirm overlay ────────────────────────────────────────────────────────
