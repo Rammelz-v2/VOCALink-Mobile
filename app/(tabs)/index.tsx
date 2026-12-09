@@ -111,12 +111,14 @@ export default function SessionApp() {
   const [active,       setActive]       = useState<TabName>("board");
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [splashDone,   setSplashDone]   = useState(false);
+  const [boardMounted, setBoardMounted] = useState(false);
 
   const { sessionCode, leaveSession, sessionLoading } = useSessionManager();
-  const mountTimeRef = useRef(Date.now());
+  const { notif, dismissNotif }                       = useTeacherNotif(lines);
+  const mountTimeRef  = useRef(Date.now());
+  const hadSessionRef = useRef(false);
 
-  // Keep the joining splash up for at least 1.2 s after mount so the
-  // transition feels intentional rather than a flash of empty state.
+  // Keep the joining splash up for at least 1.2 s after mount.
   useEffect(() => {
     if (sessionLoading) return;
     const elapsed   = Date.now() - mountTimeRef.current;
@@ -124,25 +126,17 @@ export default function SessionApp() {
     const t = setTimeout(() => setSplashDone(true), remaining);
     return () => clearTimeout(t);
   }, [sessionLoading]);
-  const { notif, dismissNotif }       = useTeacherNotif(lines);
 
-  if (!splashDone) return <JoiningSplash />;
-
-  // Keep board mounted after first visit to avoid Reanimated remount lag
-  const [boardMounted, setBoardMounted] = useState(false);
+  // Keep board mounted after first visit to avoid Reanimated remount lag.
   useEffect(() => {
     if (active === "board") setBoardMounted(true);
   }, [active]);
 
   // Auto-redirect to /join when the session ends while the student is in-app.
-  // hadSession tracks whether we ever had a live sessionCode so we don't
-  // redirect on the initial null→code→null restore cycle.
-  const hadSessionRef = useRef(false);
   useEffect(() => {
     if (sessionCode) {
       hadSessionRef.current = true;
     } else if (hadSessionRef.current) {
-      // sessionCode went from non-null to null — session ended
       hadSessionRef.current = false;
       leaveSession();
       logout().then(() => router.replace("/join"));
@@ -157,6 +151,8 @@ export default function SessionApp() {
     leaveSession();
     logout().then(() => router.replace("/join"));
   };
+
+  if (!splashDone) return <JoiningSplash />;
 
   return (
     <View style={ss.root}>
