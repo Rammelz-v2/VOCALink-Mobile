@@ -68,12 +68,15 @@ export default function JoinScreen() {
       setStep("name");
     } catch (e: any) {
       const status = e?.response?.status;
+      const detail = e?.response?.data?.detail;
       if (status === 404) {
         setError("Class not found. Double-check the code with your teacher.");
-      } else if (e.code === "ECONNABORTED") {
+      } else if (e.code === "ECONNABORTED" || e.code === "ERR_NETWORK") {
         setError("Connection timed out. Check your internet and try again.");
+      } else if (detail) {
+        setError(detail);
       } else {
-        setError("Could not connect. Check your internet and try again.");
+        setError(`Error ${status ?? "unknown"}: ${e?.message ?? "Could not connect."}`);
       }
     } finally {
       setLoading(false);
@@ -96,15 +99,17 @@ export default function JoinScreen() {
       // _layout.tsx sees the new token and redirects to /(tabs) automatically
     } catch (e: any) {
       const status = e?.response?.status;
+      const detail = e?.response?.data?.detail;
       if (status === 404) {
-        // Session may have ended while entering the name — go back to code step
         setError("Session ended. Ask your teacher for a new code.");
         setStep("code");
         setCode("");
-      } else if (e.code === "ECONNABORTED") {
+      } else if (e.code === "ECONNABORTED" || e.code === "ERR_NETWORK") {
         setError("Connection timed out. Check your internet and try again.");
+      } else if (detail) {
+        setError(detail);
       } else {
-        setError("Could not connect. Check your internet and try again.");
+        setError(`Error ${status ?? "unknown"}: ${e?.message ?? "Could not connect."}`);
       }
     } finally {
       setLoading(false);
@@ -249,7 +254,8 @@ const s = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 28,
+    paddingHorizontal: 24,
+    width: "100%",
   },
 
   // ── Logo ──────────────────────────────────────────────────────────────────
@@ -282,7 +288,7 @@ const s = StyleSheet.create({
 
   // ── Card ──────────────────────────────────────────────────────────────────
   card: {
-    width: "100%",
+    alignSelf: "stretch",
     backgroundColor: "#fff",
     borderRadius: 20,
     padding: 28,
